@@ -70,4 +70,10 @@ pnpm run tauri:dev
 
 Rust 检查与测试 · `pnpm run tauri:check && pnpm run tauri:test`
 
-[GPL-3.0](LICENSE) · Based on work by EthanYoQ.
+## 致谢与说明
+
+本项目最初参考并受启发于开源项目 [书童（AI-Novel-Writer）](https://github.com/EthanYoQ/AI-Novel-Writer)，在此向原作者 [@EthanYoQ](https://github.com/EthanYoQ) 致谢。
+
+在此基础上，**LeekWriter** 已按照作者自己的创作理念进行了彻底重构：后端全面采用 **Rust（Tauri 2）** 重写，AI 协作方式也从传统的**内置 API 调用**转向**原生 MCP + 外部 AI Agent 协同写作**，整体创作流程与交互架构均已重新设计，**99% 以上的代码均已重写**，成为一款独立演进的长篇小说本地写作工作台。
+
+[GPL-3.0](LICENSE)
