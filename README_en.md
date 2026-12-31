@@ -10,25 +10,43 @@
 
 <h1 align="center">LeekWriter</h1>
 
-**A local-first writing studio for long-form fiction.** Drafts, 4-slot outlines/blueprints/drafts, characters, foreshadowing, plot trees and notes stay on your computer. Open-source, ad-free, and built for local Agent MCP collaboration.
+<p align="center">
+  <strong>An MCP-first local writing studio built for collaborative long-form fiction with AI Agents</strong><br/>
+  Pure Rust + Tauri 2 · No expensive pay-per-token API required · Open-source & ad-free
+</p>
 
 ![Example library](docs/assets/readme/shelf-en-light.png)
 
+## Why LeekWriter?
+
+Most AI writing tools rely entirely on pay-per-token APIs—which get expensive quickly over a long novel—and bury writers under complicated model settings before they even write chapter one.
+
+**LeekWriter** takes a different approach: its defining feature is **native MCP (Model Context Protocol)** collaboration with the **AI Agent** you already use. Keep your structured long-form workspace in LeekWriter, and let your Agent read your lore, discuss plot beats, and draft chapters directly—zero API key wrangling, dramatically lower cost, and effortless to get started.
+
+## What is an Agent? Why use an Agent instead of buying APIs?
+
+An **Agent** (AI agent client) is an assistant that can call local tools, read/write project materials, and collaborate with you across multi-turn discussions—such as Antigravity, Claude Code / Claude Desktop, Cursor, Codex, Gemini, Trae, WorkBuddy, Qoder, and Doubao.
+
+For the same budget, an Agent subscription typically delivers **10x+ more usable capacity** than pay-per-token APIs, and many clients also offer generous daily or monthly free allowances—enough to write many chapters at far better value.
+
+**What is MCP?** Think of **MCP (Model Context Protocol)** as a universal USB port for AI. Once connected, your Agent can safely read your book's setup, outline, characters, chapter blueprints, and previous chapters, and save new drafts straight back into LeekWriter without endless copy-pasting.
+
 ## Highlights
 
-- **Structured workflow**: Outline & Blueprint (setup, outline structure, characters, foreshadowing, plot tree, knowledge base) → Chapter Blueprints (final + slots 1–4) → Manuscript (final + drafts 1–4 + full-width side-by-side compare).
-- **Long-form tooling**: Automatic 100-chapter collapsible volumes with per-volume word counts, in-editor Codex hover cards, and cross-chapter global search & regex batch replace (including whole-book character rename).
-- **Writer-friendly tools**: Eye-care themes, right-side toolbox (Notes / Format / Assist / Check / Stats), Nutstore WebDAV sync, local archives, and single-file TXT / Markdown import before the first draft.
+- **Native MCP + Agent collaboration**: Built-in pure Rust `--mcp-stdio` bridge (no Node.js required). Before each chapter, your Agent reads setup, outline, previous chapters, cast, and open foreshadowing—then updates changes after finalization to eliminate context drift and broken canon.
+- **Structured yet flexible workflow**: Outline & Blueprint (setup, outline, characters, foreshadowing, plot tree, knowledge base) → Chapter Blueprints (final + 1–4 candidates) → Manuscript (final + 1–4 drafts + side-by-side compare). Leave any planning section blank to start writing immediately, or tell your Agent to enable **Wish Mode** to draft end-to-end.
+- **Pure Rust + Tauri 2 performance**: Lightweight, fast startup, local SQLite storage, automatic 100-chapter collapsible volumes, in-editor Codex hover cards, and cross-chapter regex search & replace (including whole-book character rename).
+- **Writer-first & local-first**: Eye-care themes, right-side toolbox (Notes / Format / Assist / Check / Stats), single-file TXT / Markdown import & export, Nutstore WebDAV sync, and local project backups.
 
 ## Downloads & signing disclosure
 
-- **Windows x64**: Tauri 2 installer (not code-signed; choose "Run anyway" if Windows SmartScreen prompts).
-- **macOS (Apple Silicon)**: `LeekWriter-mac-arm64-1.7.1-tauri.dmg` (pure Rust + Tauri 2 build, ad-hoc signed, with no Developer ID signature and not notarized).
+- **macOS (Apple Silicon)**: Download `LeekWriter-mac-arm64-1.9.2.dmg` from [Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) (pure Rust + Tauri 2 build, ad-hoc signed, with no Developer ID signature and not notarized).
+- **Windows x64**: Build locally with Tauri 2 (not code-signed; choose "Run anyway" if Windows SmartScreen prompts).
 
 ## Connect an Agent (MCP)
 
 1. Enable MCP in **Settings → Agent MCP**, then click **Copy for Agent** to copy the MCP configuration and writing guide.
-2. Open your Agent client (Antigravity, Claude Code / Desktop, Cursor, Codex, Gemini, Trae, WorkBuddy, Qoder, etc.) and paste the configuration (powered by native Rust `--mcp-stdio`, no Node.js required).
+2. Open your Agent client and paste the configuration to connect automatically.
 3. Manual edits to the active book are locked while AI is writing; you can still open other books. Pausing, finishing, or 10 minutes of inactivity unlocks the book automatically.
 
 ## Local build

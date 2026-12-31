@@ -14,11 +14,12 @@ describe('release metadata', () => {
   })
 
   it('documents current desktop downloads and signing disclosures in both READMEs', () => {
+    const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }
     const chineseReadme = readFileSync('README.md', 'utf8')
     const englishReadme = readFileSync('README_en.md', 'utf8')
 
     for (const readme of [chineseReadme, englishReadme]) {
-      for (const expected of ['Windows x64', 'Apple Silicon', 'LeekWriter-mac-arm64-1.7.1-tauri.dmg']) {
+      for (const expected of ['Windows x64', 'Apple Silicon', `LeekWriter-mac-arm64-${pkg.version}.dmg`]) {
         expect(readme).toContain(expected)
       }
     }
