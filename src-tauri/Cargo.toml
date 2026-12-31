@@ -1,0 +1,39 @@
+[package]
+name = "leekwriter"
+version = "1.9.2"
+description = "LeekWriter - a local-first production workspace for long-form fiction (Tauri 2 + Rust)"
+authors = ["LeekWriter Maintainers"]
+edition = "2021"
+
+[lib]
+name = "leekwriter_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+rusqlite = { version = "0.32", features = ["bundled", "serialize", "backup"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+axum = "0.8"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+sha2 = "0.10"
+hex = "0.4"
+uuid = { version = "1", features = ["v4"] }
+regex = "1"
+chrono = { version = "0.4", features = ["serde"] }
+base64 = "0.22"
+directories = "5"
+walkdir = "2"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+
+[profile.release]
+strip = true
+lto = "thin"
+codegen-units = 1
+panic = "abort"

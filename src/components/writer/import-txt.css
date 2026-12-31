@@ -1,0 +1,13 @@
+.pi-dialog:has(.txt-import) { width: 600px; }
+.pi-dialog:has(.txt-import) .pi-dialog-body { font-size: 15px; line-height: 1.65; }
+.txt-import { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; color: var(--ink); overflow-wrap: anywhere; }
+.txt-import p { margin: 0; }
+.txt-source { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 20px; padding: 18px; background: var(--surface); border: 1px solid var(--rule-strong); border-radius: var(--radius-lg); }
+.txt-source label { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; }
+.txt-source input { width: 17px; height: 17px; flex: none; }
+.txt-summary, .txt-chapters > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 4px; border-bottom: 1px solid var(--rule); }
+.txt-summary { flex-wrap: wrap; border-color: var(--rule-strong); }
+.txt-summary svg { display: inline; vertical-align: -2px; }
+.txt-chapters { max-height: min(30vh, 280px); overflow: auto; }
+.txt-chapters > div > span:last-child { flex: none; color: var(--ink-2); font-size: 14px; }
+.txt-preview [role="alert"] { color: var(--warn); padding: 10px 0; font-weight: 600; }
