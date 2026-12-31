@@ -10,29 +10,46 @@
 
 <h1 align="center">LeekWriter</h1>
 
-**面向长篇小说的本地写作工作台。** 正文、大纲、章节细纲、草稿 1–4、人物关系、伏笔、剧情树与灵感随记全部保存在本机作品目录，开源免费、永久无广告，支持通过本地 Agent MCP 与外部 AI 协作。
+<p align="center">
+  <strong>以 MCP 为核心，与 AI Agent 协同创作的开源长篇本地写作工作台</strong><br/>
+  纯 Rust + Tauri 2 驱动 · 告别昂贵 API 与繁琐配置 · 开源免费 · 永久无广告
+</p>
 
 ![书房示例](docs/assets/readme/shelf-zh-light.png)
 
-## 核心特性
+## 为什么要做 LeekWriter？
 
-- **主流程工作台**：`蓝图大纲`（作品设定、大纲构架、人物关系、伏笔、剧情树、本地资料库）→ `章节细纲`（细纲定稿 + 1–4 候选）→ `章节正文`（正文定稿 + 草稿 1–4 + 全宽双栏「对比精选」）。
-- **长篇结构与设定防吃设定**：每 100 章自动分卷折叠与按卷统计字数、正文/细纲内设定词条自动悬浮卡片（Codex 联动）、跨章节全局查找与正则批量替换（支持全书角色一键改名）。
-- **作家助手体验**：护眼多主题、右侧工具栏（灵感 / 排版 / 辅助 / 检测 / 统计）、坚果云 WebDAV 同步与本地项目备份、简体中文 / 繁體中文 / English / 日本語。
-- **从半部书开始**：支持在开始写作正文前单次导入单个 TXT 或 Markdown 原稿，并随时导出 TXT 或 Markdown。
+市面上的 AI 写作软件几乎全都依赖按量付费的 API——**API 价格偏贵，长篇动辄几十上百万字，成本居高不下**；而且不少软件配置繁琐、参数一堆，**上手门槛太高**，还没开始写故事就已经被折腾累了。
+
+所以我做了 **LeekWriter**：**不让你去买昂贵的 API，也不搞复杂难懂的设置**。它最大的核心特色，就是以**原生 MCP 协议**为桥梁，让你直接用自己手边最顺手的 **AI Agent** 与软件无缝协同写作——把专业长篇工作台交给 LeekWriter，把思考与执笔交给你的 Agent，打开即用、省钱又省心。
+
+## 什么是 Agent？为什么推荐用 Agent 而不是直接买 API？
+
+Agent（AI 智能体客户端）是能直接调用本地工具、读写作品资料并与你多轮讨论协作的 AI 助手。常用工具包括：国内的 Trae、WorkBuddy、Qoder、豆包、豆包工作等；国外的 Antigravity、Claude Code / Claude Desktop、Cursor、Codex、Gemini 等。
+
+为什么使用 Agent？因为同等价格下，Agent 订阅套餐的实际可用额度往往是按量付费 API 的 10 倍以上；而且不少国内 Agent（如 Trae、WorkBuddy、MiniMax Code、豆包、豆包工作等）每日签到、每月都赠送免费额度，光靠免费额度就能轻松写上很多章，性价比远高于单独买 API。
+
+什么是 MCP？MCP（Model Context Protocol，模型上下文协议）就像是给 AI 准备的「通用 USB 接口」——连上之后，你的 Agent 就能直接安全地读取本书的大纲、人物、细纲和前文，并把写好的草稿直接存回软件，省去反复复制粘贴的麻烦。
+
+## 核心特色
+
+- **原生 MCP + Agent 深度协同，专治「上下文遗忘」与「吃设定」**：内置纯 Rust `--mcp-stdio` 桥接（无需安装 Node.js），一键复制配置给 Agent 即可接入。每章动笔前自动查阅作品设定、大纲、前文与伏笔，定稿后实时回写变化，长篇连载越写越稳。
+- **主流程清晰、零门槛上手**：`蓝图大纲`（作品设定、大纲构架、人物关系、伏笔安排、剧情树、本地资料库）→ `章节细纲`（定稿 + 1–4 候选方案）→ `章节正文`（定稿 + 草稿 1–4 + 全宽双栏「对比精选」）。全部前置项均可留空直接开写，也可对 Agent 说一句 **「开启许愿模式」** 一路推进到定稿。
+- **纯 Rust 驱动，轻盈飞快**：基于 **Tauri 2 + 纯 Rust 后端 + 本地 SQLite**，极低内存占用、秒开即写；支持每 100 章自动分卷折叠与按卷统计字数、设定词条自动悬浮卡片、全书正则查找替换（角色一键改名）。
+- **作家助手与本地主权**：多套护眼纸墨主题、右侧工具栏（灵感 / 排版 / 辅助 / 检测 / 统计）、支持单次导入 TXT / Markdown 半部书并随时无损导出；全部数据保存在本机作品目录，支持**坚果云 WebDAV 同步**与一键项目备份，内置简体中文 / 繁體中文 / English / 日本語。
+
+## 三步连接你的 Agent (MCP)
+
+1. 在「设置 → Agent MCP」中开启 MCP，点击「复制给 Agent」复制连接配置。
+2. 打开你常用的 Agent（如 Trae、WorkBuddy、Qoder、豆包、Antigravity、Claude Code、Cursor、Codex、Gemini 等），粘贴发送配置文本即可自动接通。
+3. 当前作品 AI 写作期间会锁定防止冲突（期间你仍可打开其他作品）；暂停、完成或连续 10 分钟无操作时自动解锁。
 
 ## 下载与签名说明
 
-- **Windows x64**：Tauri 2 安装包（安装包未进行代码签名，首次运行如遇 SmartScreen 提示请选择「仍要运行」）。
-- **macOS (Apple Silicon)**：`LeekWriter-mac-arm64-1.7.1-tauri.dmg`（纯 Rust + Tauri 2 构建，仅使用 ad-hoc 签名，未使用 Developer ID 签名或公证；未使用 Developer ID 签名时，首次打开请在系统设置 → 隐私与安全性中允许打开）。
+- **macOS (Apple Silicon)**：前往 [Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) 下载 `LeekWriter-mac-arm64-1.9.2.dmg`（纯 Rust + Tauri 2 构建，ad-hoc 签名，未经 Apple 公证；首次打开如遇系统提示，请在「系统设置 → 隐私与安全性」中点击「仍要打开」）。
+- **Windows x64**：支持本地通过 Tauri 2 构建安装包。
 
-## 连接 Agent (MCP)
-
-1. 在「设置 → Agent MCP」中先启用 MCP，点击「复制给 Agent」复制本软件的 MCP 配置文本。
-2. 打开你常用的 Agent（如 Trae、WorkBuddy、Qoder、豆包、Antigravity、Claude Code、Cursor、Codex、Gemini 等），粘贴发送配置文本即可连接（内置纯 Rust `--mcp-stdio` 桥接，无需本机安装 Node.js）。
-3. 当前作品 AI 写作期间无法人工操作，但你可以打开其他作品；暂停、完成或连续 10 分钟未收到操作时，该作品自动解锁。
-
-[深色书房](docs/assets/readme/shelf-zh-dark.png)
+[深色书房预览](docs/assets/readme/shelf-zh-dark.png)
 
 ## 本地构建
 
