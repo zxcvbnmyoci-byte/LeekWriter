@@ -41,7 +41,7 @@ For the same budget, an Agent subscription typically delivers **10x+ more usable
 ## Downloads & signing disclosure
 
 - **macOS (Apple Silicon)**: Download `LeekWriter-mac-arm64-1.9.2.dmg` from [Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) (pure Rust + Tauri 2 build, ad-hoc signed, with no Developer ID signature and not notarized).
-- **Windows x64**: Build locally with Tauri 2 (not code-signed; choose "Run anyway" if Windows SmartScreen prompts).
+- **Windows x64**: Download the installer `LeekWriter_1.9.2_x64-setup.exe` or portable build `LeekWriter_1.9.2_x64-portable.exe` from [Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) (not code-signed; choose "Run anyway" if Windows SmartScreen prompts).
 
 ## Connect an Agent (MCP)
 

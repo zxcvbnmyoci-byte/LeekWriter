@@ -23,6 +23,7 @@
 ## ダウンロード
 
 - **macOS (Apple Silicon)**：[Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) より `LeekWriter-mac-arm64-1.9.2.dmg` をダウンロードできます（ad-hoc 署名版）。
+- **Windows x64**：[Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) よりインストーラー版 `LeekWriter_1.9.2_x64-setup.exe` またはポータブル版 `LeekWriter_1.9.2_x64-portable.exe` をダウンロードできます。
 
 ## Agent の接続
 

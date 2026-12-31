@@ -2,7 +2,7 @@ name: PR CI
 
 on:
   pull_request:
-    branches: [master]
+    branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
@@ -65,6 +65,10 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+
+      - name: Prepare frontendDist placeholder for Rust compile check
+        shell: bash
+        run: mkdir -p dist-tauri
 
       - name: Check Rust Tauri backend
         run: cargo check --manifest-path src-tauri/Cargo.toml
