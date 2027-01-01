@@ -1,0 +1,128 @@
+name: Build & Publish Windows Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Target GitHub Release tag (leave blank to use v<package.json version>)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-windows-${{ inputs.tag || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-windows:
+    name: Build Windows x64 (NSIS + Portable)
+    runs-on: windows-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.11.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Set up Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build dependencies
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Windows x64 NSIS installer and executable
+        run: pnpm dlx @tauri-apps/cli@2 build --bundles nsis
+
+      - name: Collect Windows artifacts and SHA-256
+        id: collect
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pkg = Get-Content -Raw package.json | ConvertFrom-Json
+          $version = $pkg.version
+          $inputTag = "${{ inputs.tag }}".Trim()
+          if ($inputTag) {
+            $tag = $inputTag
+          } elseif ("${{ github.ref_type }}" -eq "tag") {
+            $tag = "${{ github.ref_name }}"
+          } else {
+            $tag = "v$version"
+          }
+
+          New-Item -ItemType Directory -Force -Path release-out | Out-Null
+
+          $nsisDir = "src-tauri\target\release\bundle\nsis"
+          $setupSrc = Get-ChildItem -Path $nsisDir -Filter "*-setup.exe" | Select-Object -First 1
+          if (-not $setupSrc) {
+            throw "NSIS setup.exe not found in $nsisDir"
+          }
+          $portableSrc = "src-tauri\target\release\leekwriter.exe"
+          if (-not (Test-Path $portableSrc)) {
+            throw "Portable executable not found at $portableSrc"
+          }
+
+          $setupDst = "release-out\LeekWriter_${version}_x64-setup.exe"
+          $portableDst = "release-out\LeekWriter_${version}_x64-portable.exe"
+          Copy-Item -Force $setupSrc.FullName $setupDst
+          Copy-Item -Force $portableSrc $portableDst
+
+          $setupHash = (Get-FileHash -Algorithm SHA256 $setupDst).Hash.ToLowerInvariant()
+          $portableHash = (Get-FileHash -Algorithm SHA256 $portableDst).Hash.ToLowerInvariant()
+          $setupSizeMB = [math]::Round((Get-Item $setupDst).Length / 1MB, 2)
+          $portableSizeMB = [math]::Round((Get-Item $portableDst).Length / 1MB, 2)
+
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "setup_hash=$setupHash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "portable_hash=$portableHash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+          @(
+            "## Windows x64 Build Artifacts ($tag)"
+            ""
+            ("- ``LeekWriter_{0}_x64-setup.exe`` ({1} MB) — SHA-256: ``{2}``" -f $version, $setupSizeMB, $setupHash)
+            ("- ``LeekWriter_{0}_x64-portable.exe`` ({1} MB) — SHA-256: ``{2}``" -f $version, $portableSizeMB, $portableHash)
+          ) | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - name: Upload workflow artifact backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: leekwriter-windows-x64-${{ steps.collect.outputs.version }}
+          path: release-out/*.exe
+          retention-days: 14
+
+      - name: Attach Windows installers to GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = "${{ steps.collect.outputs.tag }}"
+          $files = Get-ChildItem -Path release-out -Filter "*.exe" | ForEach-Object { $_.FullName }
+
+          gh release view $tag 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag @files --clobber
+          } else {
+            gh release create $tag @files --title "LeekWriter $tag" --draft
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
