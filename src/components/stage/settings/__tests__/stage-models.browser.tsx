@@ -12,7 +12,7 @@ import StageSettings from '../StageSettings'
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 type Invoke = (channel: string, ...args: unknown[]) => Promise<unknown>
-const win = window as unknown as { yauWriterAPI?: { invoke: Invoke; on: () => () => void } }
+const win = window as unknown as { leekWriterAPI?: { invoke: Invoke; on: () => () => void } }
 
 function snapshot<T>(store: StoreApi<T>): () => void {
   const state = store.getState()
@@ -60,7 +60,7 @@ function savedAssignment(request: unknown) {
 beforeEach(() => {
   invoke = vi.fn<Invoke>(async (channel, request) => channel === 'llm:set-stage-model' ? savedAssignment(request)
     : channel === 'llm:list-models' ? useLLMStore.getState().models : undefined)
-  win.yauWriterAPI = { invoke, on: () => () => undefined }
+  win.leekWriterAPI = { invoke, on: () => () => undefined }
   useLocaleStore.setState({ locale: 'zh-CN' })
   useLLMStore.setState({ loaded: true, models: [FLASH, GLM, BGE], defaultModelId: 'flash', defaultEmbeddingModelId: 'bge', stageModelIds: {} })
   useLayoutStore.setState({ settingsOpen: true, settingsSection: 'stage-models' })
@@ -71,7 +71,7 @@ afterEach(async () => {
   host?.remove()
   root = undefined
   host = undefined
-  delete win.yauWriterAPI
+  delete win.leekWriterAPI
   for (const restore of restores) restore()
 })
 

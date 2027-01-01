@@ -312,7 +312,7 @@ fn opening_a_legacy_folder_offers_import_and_preserves_the_source() {
     fs::create_dir_all(legacy.join(".vela")).unwrap();
     let source = legacy.join(".vela/vela.db");
     let conn = rusqlite::Connection::open(&source).unwrap();
-    crate::db::schema::ensure_schema_v14(&conn).unwrap();
+    crate::db::schema::ensure_schema(&conn).unwrap();
     conn.execute("UPDATE project_core SET project_name='旧作品'", [])
         .unwrap();
     drop(conn);
@@ -534,7 +534,7 @@ fn legacy_import_supports_readonly_directory_without_wal() {
     let source = legacy.join(".vela/vela.db");
     {
         let conn = rusqlite::Connection::open(&source).unwrap();
-        crate::db::schema::ensure_schema_v14(&conn).unwrap();
+        crate::db::schema::ensure_schema(&conn).unwrap();
         conn.execute("UPDATE project_core SET project_name='只读旧作'", [])
             .unwrap();
     }
@@ -612,7 +612,7 @@ fn single_book_roundtrip_with_agent_context_and_images() {
         crate::mcp::execute_mcp_tool_sync(&w.state, "writer", name, &args)
             .and_then(|(r, _)| r.map(|(v, _)| v))
     };
-    assert!(agent("yauwriter_set_image", json!({}))
+    assert!(agent("leekwriter_set_image", json!({}))
         .unwrap_err()
         .contains("LOCK_REQUIRED"));
     let db = open_existing_project_db(&root).unwrap();
@@ -662,31 +662,31 @@ fn single_book_roundtrip_with_agent_context_and_images() {
         ack_tx: None,
         db,
     });
-    agent("yauwriter_save_outline",json!({"premise":"找人","worldbuilding":"江城","lengthPreset":"script","wordsPerChapter":700})).unwrap();
-    agent("yauwriter_save_character", json!({"name":"阿远"})).unwrap();
-    let person=agent("yauwriter_save_character",json!({"name":"小河","appearance":"红衣","relationships":[{"target":"阿远","relation":"师兄"}],"currentState":{"location":"江城","updatedAtChapter":1}})).unwrap();
+    agent("leekwriter_save_outline",json!({"premise":"找人","worldbuilding":"江城","lengthPreset":"script","wordsPerChapter":700})).unwrap();
+    agent("leekwriter_save_character", json!({"name":"阿远"})).unwrap();
+    let person=agent("leekwriter_save_character",json!({"name":"小河","appearance":"红衣","relationships":[{"target":"阿远","relation":"师兄"}],"currentState":{"location":"江城","updatedAtChapter":1}})).unwrap();
     agent(
-        "yauwriter_save_character",
+        "leekwriter_save_character",
         json!({"name":"小河","currentState":{"mentalState":"想家"}}),
     )
     .unwrap();
     assert!(agent(
-        "yauwriter_save_character",
+        "leekwriter_save_character",
         json!({"name":"小河","relationships":[{"target":"无此人","relation":"友人"}]})
     )
     .is_err());
     agent(
-        "yauwriter_save_thread",
+        "leekwriter_save_thread",
         json!({"title":"失物","targetStartChapter":1,"targetEndChapter":2}),
     )
     .unwrap();
     agent(
-        "yauwriter_save_plot_tree",
+        "leekwriter_save_plot_tree",
         json!({"snapshot":{"tracks":[{"title":"渡江","startChapter":1,"endChapter":2}]}}),
     )
     .unwrap();
     agent(
-        "yauwriter_add_reference",
+        "leekwriter_add_reference",
         json!({"title":"县志","content":"玉佩是江城的信物"}),
     )
     .unwrap();
@@ -695,16 +695,16 @@ fn single_book_roundtrip_with_agent_context_and_images() {
         .write_to(&mut png, image::ImageFormat::Png)
         .unwrap();
     for (kind, dims) in [("cover", (800, 1200)), ("avatar", (320, 320))] {
-        let saved=agent("yauwriter_set_image",json!({"kind":kind,"base64":STANDARD.encode(png.get_ref()),"characterId":person["characterId"]})).unwrap();
+        let saved=agent("leekwriter_set_image",json!({"kind":kind,"base64":STANDARD.encode(png.get_ref()),"characterId":person["characterId"]})).unwrap();
         assert_eq!(saved["width"], dims.0);
         assert_eq!(saved["height"], dims.1);
     }
     assert!(agent(
-        "yauwriter_set_image",
+        "leekwriter_set_image",
         json!({"kind":"cover","base64":"AAAA"})
     )
     .is_err());
-    agent("yauwriter_finish_writing", json!({})).unwrap();
+    agent("leekwriter_finish_writing", json!({})).unwrap();
     let backup =
         archive::Snapshot::capture(w.state.inner.lock().unwrap().verified_project(&s).unwrap())
             .unwrap()
@@ -729,7 +729,7 @@ fn single_book_roundtrip_with_agent_context_and_images() {
     assert_eq!(opened["project"]["novelConfig"]["totalChapters"], 60);
     assert_eq!(opened["project"]["bookExtras"]["volumeTitles"]["1"], "雨夜");
     let ctx = agent(
-        "yauwriter_read_writing_context",
+        "leekwriter_read_writing_context",
         json!({"chapterNumber":2,"query":"玉佩"}),
     )
     .unwrap();
@@ -819,11 +819,13 @@ mod agent_finalization {
         w
     }
     fn call(w: &Workspace, name: &str, args: Value) -> Result<Value, String> {
-        crate::mcp::execute_mcp_tool_sync(&w.state, "agent", &format!("yauwriter_{name}"), &args)
+        crate::mcp::execute_mcp_tool_sync(&w.state, "agent", &format!("leekwriter_{name}"), &args)
             .and_then(|(r, _)| r.map(|(v, _)| v))
     }
     fn candidate(w: &Workspace, kind: &str, scope: &str, text: &str) -> Value {
-        let a = json!({"kind":kind,"scopeKey":scope,"slot":2,"title":"候选","content":text});
+        let before = call(w, "read_creative_variants", json!({"kind":kind,"scopeKey":scope})).unwrap();
+        let a = json!({"kind":kind,"scopeKey":scope,"slot":2,"title":"候选","content":text,
+            "expectedRevision":before["slots"]["2"]["revision"]});
         let saved = call(w, "save_creative_variant", a.clone()).unwrap();
         let group = call(w, "read_creative_variants", a).unwrap();
         assert_eq!(
@@ -961,15 +963,18 @@ mod agent_finalization {
         .is_err());
         assert!(change("agent", json!({"mode":"unknown","leaseId":lease})).is_err());
         let result = change("agent", wish.clone()).unwrap().unwrap();
-        assert_eq!(result["finalizationAccess"], "new");
+        assert_eq!(result["finalizationAccess"], "draftsOnly");
         let req = candidate(&w, "outline", "book", "星光");
+        assert!(call(&w, "finalize", req.clone()).unwrap_err().contains("PERMISSION"));
+        let result = change("agent", json!({"mode":"wish","leaseId":lease,"allowFinalize":true})).unwrap().unwrap();
+        assert_eq!(result["finalizationAccess"], "new");
         call(&w, "finalize", req.clone()).unwrap();
         assert!(call(&w, "finalize", req)
             .unwrap_err()
             .contains("REPLACEMENT"));
         let replace = change(
             "agent",
-            json!({"mode":"wish","leaseId":lease,"allowReplace":true}),
+            json!({"mode":"wish","leaseId":lease,"allowFinalize":true,"allowReplace":true}),
         )
         .unwrap()
         .unwrap();
@@ -1004,7 +1009,7 @@ mod agent_finalization {
             "FINALIZATION_PERMISSION_REQUIRED"
         );
         let other =
-            crate::mcp::execute_mcp_tool_sync(&w.state, "other", "yauwriter_finalize", &req)
+            crate::mcp::execute_mcp_tool_sync(&w.state, "other", "leekwriter_finalize", &req)
                 .unwrap()
                 .0;
         assert!(other.unwrap_err().contains("LOCK_REQUIRED"));
@@ -1075,7 +1080,7 @@ mod agent_finalization {
     #[test]
     fn reject_wrong_scope_empty_or_changed_source_and_roll_back_failed_commit() {
         let w = locked(FinalizationAccess::New);
-        let mut req = candidate(&w, "blueprint", "chapter:1", " ");
+        let mut req = json!({"kind":"blueprint","scopeKey":"chapter:1","lockId":"handoff","slot":2,"expectedRevision":"empty"});
         assert!(call(&w, "finalize", req.clone())
             .unwrap_err()
             .contains("EMPTY"));
@@ -1097,7 +1102,9 @@ mod agent_finalization {
         assert!(call(&w, "finalize", req)
             .unwrap_err()
             .contains("snapshot failed"));
-        assert!(call(&w, "read_chapter", json!({"chapterNumber":1})).unwrap()["draft"].is_null());
+        let retained = call(&w, "read_chapter", json!({"chapterNumber":1})).unwrap();
+        assert_eq!(retained["draft"]["status"],"draft");
+        assert_eq!(retained["draft"]["content"],"新稿");
     }
 
     #[test]
@@ -1193,7 +1200,7 @@ mod agent_finalization {
         let read_ch1 = crate::mcp::execute_mcp_tool_sync(
             &w.state,
             "reader",
-            "yauwriter_read_chapter",
+            "leekwriter_read_chapter",
             &json!({ "chapterNumber": 1 }),
         )
         .unwrap()
@@ -1218,7 +1225,7 @@ mod agent_finalization {
         let (img_res, _) = crate::mcp::execute_mcp_tool_sync(
             &w2.state,
             "agent",
-            "yauwriter_set_image",
+            "leekwriter_set_image",
             &json!({ "kind": "cover", "base64": "not-valid-image" }),
         )
         .unwrap();
@@ -1226,16 +1233,16 @@ mod agent_finalization {
         let (ref_res, _) = crate::mcp::execute_mcp_tool_sync(
             &w2.state,
             "agent",
-            "yauwriter_add_reference",
+            "leekwriter_add_reference",
             &json!({ "title": "", "content": "" }),
         )
         .unwrap();
         assert!(ref_res.is_err());
         let inner = w2.state.inner.lock().unwrap();
         assert_eq!(inner.writing_activity.len(), before_count + 2);
-        assert_eq!(inner.writing_activity[0].action, "yauwriter_add_reference");
+        assert_eq!(inner.writing_activity[0].action, "leekwriter_add_reference");
         assert_eq!(inner.writing_activity[0].failed, Some(true));
-        assert_eq!(inner.writing_activity[1].action, "yauwriter_set_image");
+        assert_eq!(inner.writing_activity[1].action, "leekwriter_set_image");
         assert_eq!(inner.writing_activity[1].failed, Some(true));
         drop(inner);
 
@@ -1305,13 +1312,13 @@ fn manuscript_import_preserves_intro_and_source_numbers_atomically() {
     assert_eq!(rows[1]["chapterNumber"], 7);
     assert_eq!(rows[1]["title"], "归来");
     let read = |name: &str, args: Value| crate::mcp::execute_mcp_tool_sync(&w.state,"reader",name,&args).unwrap().0.unwrap().0;
-    let progress=read("yauwriter_read_project",json!({}));
+    let progress=read("leekwriter_read_project",json!({}));
     assert_eq!(progress["chapterCount"],2);
     assert_eq!(progress["nextChapterNumber"],8);
     assert_eq!(progress["hasIntroduction"],true);
     assert!(progress.get("introduction").is_none());
-    assert_eq!(read("yauwriter_read_project",json!({"includeIntroduction":true}))["introduction"],"书名\n\n简介");
-    let ctx=read("yauwriter_read_writing_context",json!({}));
+    assert_eq!(read("leekwriter_read_project",json!({"includeIntroduction":true}))["introduction"],"书名\n\n简介");
+    let ctx=read("leekwriter_read_writing_context",json!({}));
     assert_eq!(ctx["chapterNumber"],8);
     assert_eq!(ctx["workingHistory"][0]["ending"],"风停");
     assert_eq!(ctx["finalizedHistory"],json!([]));
@@ -1345,7 +1352,7 @@ fn v192_audit_fixes_work() {
     // 1. Verify creative variant refresh resource matches kind.
     let (_, ev_outline) = exec(
         "writer",
-        "yauwriter_save_creative_variant",
+        "leekwriter_save_creative_variant",
         json!({ "kind": "outline", "scopeKey": "book", "slot": 1, "content": "主线大纲方案一" }),
     )
     .unwrap();
@@ -1353,7 +1360,7 @@ fn v192_audit_fixes_work() {
 
     let (_, ev_bp) = exec(
         "writer",
-        "yauwriter_save_creative_variant",
+        "leekwriter_save_creative_variant",
         json!({ "kind": "blueprint", "scopeKey": "chapter:1", "slot": 1, "content": "第一章细纲方案一" }),
     )
     .unwrap();
@@ -1361,7 +1368,7 @@ fn v192_audit_fixes_work() {
 
     let (_, ev_draft) = exec(
         "writer",
-        "yauwriter_save_creative_variant",
+        "leekwriter_save_creative_variant",
         json!({ "kind": "draft", "scopeKey": "chapter:1", "slot": 1, "content": "第一章草稿方案一" }),
     )
     .unwrap();
@@ -1369,40 +1376,40 @@ fn v192_audit_fixes_work() {
 
     // 2. Thread validation: rejects bad ranges/types cleanly, allows free-form valid types.
     assert_eq!(
-        exec("writer", "yauwriter_save_thread", json!({ "title": "玉佩", "targetStartChapter": 0 })).unwrap_err(),
+        exec("writer", "leekwriter_save_thread", json!({ "title": "玉佩", "targetStartChapter": 0 })).unwrap_err(),
         "INVALID_CHAPTER_RANGE"
     );
     assert_eq!(
-        exec("writer", "yauwriter_save_thread", json!({ "title": "玉佩", "targetStartChapter": 10, "targetEndChapter": 5 })).unwrap_err(),
+        exec("writer", "leekwriter_save_thread", json!({ "title": "玉佩", "targetStartChapter": 10, "targetEndChapter": 5 })).unwrap_err(),
         "INVALID_CHAPTER_RANGE"
     );
     assert_eq!(
-        exec("writer", "yauwriter_save_thread", json!({ "title": "玉佩", "type": 123 })).unwrap_err(),
+        exec("writer", "leekwriter_save_thread", json!({ "title": "玉佩", "type": 123 })).unwrap_err(),
         "INVALID_THREAD_TYPE"
     );
     let (created, _) = exec(
         "writer",
-        "yauwriter_save_thread",
+        "leekwriter_save_thread",
         json!({ "title": "玉佩", "type": "主线", "targetStartChapter": 2, "targetEndChapter": 8 }),
     )
     .unwrap();
     let plan_id = created["threads"][0]["id"].as_i64().unwrap();
     assert_eq!(created["threads"][0]["type"], "主线");
     assert_eq!(
-        exec("writer", "yauwriter_save_thread", json!({ "id": plan_id, "title": "玉佩", "targetStartChapter": 9 })).unwrap_err(),
+        exec("writer", "leekwriter_save_thread", json!({ "id": plan_id, "title": "玉佩", "targetStartChapter": 9 })).unwrap_err(),
         "INVALID_CHAPTER_RANGE"
     );
 
     // 3. Open view validation.
     assert_eq!(
-        exec("writer", "yauwriter_open_view", json!({ "view": "unknown-page" })).unwrap_err(),
+        exec("writer", "leekwriter_open_view", json!({ "view": "unknown-page" })).unwrap_err(),
         "INVALID_VIEW"
     );
     assert_eq!(
-        exec("writer", "yauwriter_open_view", json!({ "view": "chapter" })).unwrap_err(),
+        exec("writer", "leekwriter_open_view", json!({ "view": "chapter" })).unwrap_err(),
         "INVALID_CHAPTER_NUMBER"
     );
-    let (opened, ev_view) = exec("writer", "yauwriter_open_view", json!({ "view": "nutstore" }))
+    let (opened, ev_view) = exec("writer", "leekwriter_open_view", json!({ "view": "nutstore" }))
         .unwrap();
     assert_eq!(opened["view"], "nutstore");
     assert_eq!(ev_view.unwrap()["view"], "nutstore");
@@ -1414,7 +1421,7 @@ fn v192_audit_fixes_work() {
         "BOOK_EXTRA_TOO_LARGE"
     );
     db_core::handle(&w.state, "db:book-extra-save", &[json!("introduction"), json!({ "content": "   \n\t  " }), s.clone()]).unwrap();
-    let (proj, _) = exec("reader", "yauwriter_read_project", json!({ "includeIntroduction": true }))
+    let (proj, _) = exec("reader", "leekwriter_read_project", json!({ "includeIntroduction": true }))
         .unwrap();
     assert_eq!(proj["hasIntroduction"], false);
     assert!(proj["introduction"].is_null());

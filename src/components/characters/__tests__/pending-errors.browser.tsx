@@ -48,7 +48,7 @@ beforeEach(() => {
     if (channel === 'finalized-character:decide-state-candidate') throw rejected(channel, 'FINALIZED_CHARACTER_STATE_FIELD_CONFLICT')
     return []
   })
-  Object.defineProperty(window, 'yauWriterAPI', { configurable: true, value: { invoke, on: () => () => {} } })
+  Object.defineProperty(window, 'leekWriterAPI', { configurable: true, value: { invoke, on: () => () => {} } })
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)

@@ -6,7 +6,7 @@ import { ipc } from '../../../services/ipc-client'
 import { useProjectStore } from '../../../stores/project-store'
 import { captureProjectSession, isProjectSessionCurrent, isProjectSessionPath } from '../../project-session-gate'
 
-const seenKey = (projectId: string) => `yauwriter:replacement-impact-seen:${projectId}`
+const seenKey = (projectId: string) => `leekwriter:replacement-impact-seen:${projectId}`
 const listeners = new Set<() => void>()
 let seenVersion = 0
 

@@ -9,7 +9,7 @@ const projectSession = { projectId: 'lighthouse', leaseId: 'lease-lighthouse', p
 
 beforeEach(() => {
   vi.stubGlobal('window', {
-    yauWriterAPI: {
+    leekWriterAPI: {
       invoke: vi.fn(async (channel: string) => {
         if (channel === 'skills:list-user') return []
         if (channel === 'fs:check-exists') return false

@@ -89,7 +89,7 @@ beforeEach(() => {
     throw new Error(`未配置调用：${channel}`)
   })
   listeners = new Map()
-  Object.defineProperty(window, 'yauWriterAPI', { configurable: true, value: { invoke, on: (channel: string, callback: (data: unknown) => void) => {
+  Object.defineProperty(window, 'leekWriterAPI', { configurable: true, value: { invoke, on: (channel: string, callback: (data: unknown) => void) => {
     listeners.set(channel, callback)
     return () => listeners.delete(channel)
   } } })
@@ -108,7 +108,7 @@ afterEach(async () => {
   await act(async () => root?.unmount())
   host?.remove()
   setActiveProjectSessionContext(null)
-  localStorage.removeItem(`yauwriter:run-recovery-hidden:${session.projectId}`)
+  localStorage.removeItem(`leekwriter:run-recovery-hidden:${session.projectId}`)
   for (const restore of restores) restore()
   vi.restoreAllMocks()
 })
@@ -584,16 +584,16 @@ describe('运行侧页', () => {
     })
 
     it('1.4.0 在本机「不再显示」过的卡，升级后迁成「不再恢复」，迁完删掉本机记录', async () => {
-      localStorage.setItem(`yauwriter:run-recovery-hidden:${session.projectId}`, JSON.stringify(['7#7片:5', '8#8片:2']))
+      localStorage.setItem(`leekwriter:run-recovery-hidden:${session.projectId}`, JSON.stringify(['7#7片:5', '8#8片:2']))
       await render()
       await vi.waitFor(() => expect(abandonCalls()).toEqual([['7', true]]))
       await vi.waitFor(() => expect(titles()).not.toContain('第7章候选'))
       expect(titles()).toContain('第8章候选')
-      expect(localStorage.getItem(`yauwriter:run-recovery-hidden:${session.projectId}`)).toBeNull()
+      expect(localStorage.getItem(`leekwriter:run-recovery-hidden:${session.projectId}`)).toBeNull()
     })
 
     it('列表只读出一部分时先不迁，本机记录留着，读全了再迁', async () => {
-      const key = `yauwriter:run-recovery-hidden:${session.projectId}`
+      const key = `leekwriter:run-recovery-hidden:${session.projectId}`
       localStorage.setItem(key, JSON.stringify(['7#7片:5', '8#8片:6']))
       let partial = true
       const fallback = invoke.getMockImplementation()!

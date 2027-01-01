@@ -15,10 +15,12 @@ export function AgentRibbon() {
       : text(`Agent 正在写《${lock.name}》`, `Agent is writing “${lock.name}”`)}</strong>
     <span>{lock.finalizationAccess === 'replace'
       ? text('许愿模式 · 可定稿和替换已有定稿', 'Wish mode · Can finalize and replace finals')
+      : lock.finalizationAccess === 'draftsOnly'
+        ? text('许愿模式 · 只存草稿', 'Wish mode · Drafts only')
       : lock.finalizationAccess === 'new'
         ? text('许愿模式 · 仅可新增定稿', 'Wish mode · New finals only')
         : text('协作模式 · 其他作品可正常编辑', 'Collaboration · Other books remain available')}</span>
-    <button type="button" onClick={() => void ipc.invoke('yauwriter-mcp:pause', lock.id)
+    <button type="button" onClick={() => void ipc.invoke('leekwriter-mcp:pause', lock.id)
       .catch(() => toast.error(text('暂停失败，请重试', 'Could not pause. Try again.')))}>
       <Pause size={14} aria-hidden />{text('暂停并解锁', 'Pause & unlock')}
     </button>

@@ -48,7 +48,7 @@ function StartActions() {
         <span className="stage-start-text"><b>{text('打开作品', 'Open a book')}</b><span>{text('选择 .leek 作品文件', 'Choose a .leek file')}</span></span>
       </button>
       <div className="agent-entry">
-        <button type="button" className="stage-start" aria-label={text('Agent MCP', 'Agent MCP')} onClick={() => navigate({ kind: 'settings', section: 'yauwriter-mcp' })}>
+        <button type="button" className="stage-start" aria-label={text('Agent MCP', 'Agent MCP')} onClick={() => navigate({ kind: 'settings', section: 'leekwriter-mcp' })}>
           <span className="stage-start-icon"><Feather size={16} aria-hidden="true" /></span>
           <span className="stage-start-text"><b>{text('Agent MCP', 'Agent MCP')}</b><span>{text('连接你的写作助手', 'Connect your writing agent')}</span></span>
         </button>
@@ -78,7 +78,7 @@ function EmptyLibrary() {
       <Button variant="primary" size="lg" onClick={() => useLayoutStore.getState().openNewProject()}>{text('新建作品', 'New book')}</Button>
       <div className="stage-library-alt">
         <Button variant="text" size="sm" onClick={() => void openProjectFolder()}>{text('打开作品', 'Open a book')}</Button>
-        <Button variant="text" size="sm" onClick={() => navigate({ kind: 'settings', section: 'yauwriter-mcp' })}>Agent MCP</Button>
+        <Button variant="text" size="sm" onClick={() => navigate({ kind: 'settings', section: 'leekwriter-mcp' })}>Agent MCP</Button>
         <CopyAgentGuide />
         <Button variant="text" size="sm" disabled={legacyImportBusy} onClick={() => void useProjectStore.getState().importLegacyProject()}>{text('导入旧项目副本', 'Import an old project copy')}</Button>
       </div>

@@ -87,7 +87,7 @@ function stubWorkflowIpc(overrides: Partial<Record<string, unknown>> = {}): Retu
     return new Promise(() => {})
   })
   vi.stubGlobal('window', {
-    yauWriterAPI: {
+    leekWriterAPI: {
       invoke,
       on: vi.fn(),
       once: vi.fn(),

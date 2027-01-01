@@ -62,7 +62,7 @@ const diagnostics = (extra: Partial<GenerationTransportDiagnostics> = {}): Gener
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
   finishers = []
-  Object.defineProperty(window, 'yauWriterAPI', { configurable: true, value: { on: () => () => {}, invoke: vi.fn(async (channel: string) => {
+  Object.defineProperty(window, 'leekWriterAPI', { configurable: true, value: { on: () => () => {}, invoke: vi.fn(async (channel: string) => {
     if (channel === 'db:recovery-candidate-list') return []
     if (channel === 'generation:list-recovery') return { planning: [], editors: [], reviews: [], drafts: [], batches: [], partial: false }
     if (channel === 'skills:list-user') return []

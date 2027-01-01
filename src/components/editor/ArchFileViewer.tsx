@@ -472,7 +472,7 @@ function ArchFileViewerSession({
   }, [handleReload, loadCharacterRosterStatus, projectKey])
 
   useEffect(() => globalEventBus.on('ARCH_FILE_UPDATED', ({ fileName, projectSession, runId }) => {
-    if (runId === 'yauwriter-mcp' && fileName === `${stepKey}.md`
+    if (runId === 'leekwriter-mcp' && fileName === `${stepKey}.md`
       && !recoveryRef.current && isProjectSessionPath(projectSession, projectKey)
       && isProjectSessionCurrent(projectSession)) void handleReload()
   }), [handleReload, projectKey, stepKey])

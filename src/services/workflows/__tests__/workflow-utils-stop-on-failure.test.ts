@@ -39,7 +39,7 @@ function stubIpcInvoke() {
     }
   })
   vi.stubGlobal('window', {
-    yauWriterAPI: {
+    leekWriterAPI: {
       invoke,
       on: vi.fn(),
       once: vi.fn(),
@@ -155,7 +155,7 @@ describe('runPostProcessPipeline stopOnFailure', () => {
       }
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: {
+      leekWriterAPI: {
         invoke,
         on: vi.fn(),
         once: vi.fn(),

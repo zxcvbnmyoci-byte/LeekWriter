@@ -83,7 +83,7 @@ beforeEach(() => {
     listeners.set(channel, callback)
     return () => { listeners.delete(channel) }
   })
-  Object.defineProperty(window, 'yauWriterAPI', { configurable: true, value: { invoke, on } })
+  Object.defineProperty(window, 'leekWriterAPI', { configurable: true, value: { invoke, on } })
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
@@ -94,7 +94,7 @@ afterEach(async () => {
   container.remove()
   useProjectStore.setState(originalProject, true)
   useLocaleStore.setState(originalLocale, true)
-  Reflect.deleteProperty(window, 'yauWriterAPI')
+  Reflect.deleteProperty(window, 'leekWriterAPI')
 })
 
 describe('ProjectBackupPanel', () => {

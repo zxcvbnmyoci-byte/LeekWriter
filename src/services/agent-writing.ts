@@ -41,6 +41,6 @@ export async function receiveWriting(lock: WritingLock | null) {
       useLayoutStore.getState().setSidebarView('home')
     }
   } finally {
-    await ipc.invoke('yauwriter-mcp:ack', lock.id, accepted)
+    await ipc.invoke('leekwriter-mcp:ack', lock.id, accepted)
   }
 }

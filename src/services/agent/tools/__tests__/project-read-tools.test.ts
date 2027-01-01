@@ -55,7 +55,7 @@ describe('agent project read tools', () => {
       throw new Error(`Unexpected IPC channel: ${channel}`)
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: {
+      leekWriterAPI: {
         invoke,
         on: vi.fn(),
         once: vi.fn(),
@@ -113,7 +113,7 @@ describe('agent project read tools', () => {
       }
       throw new Error(`Unexpected IPC channel: ${channel}`)
     })
-    vi.stubGlobal('window', { yauWriterAPI: { invoke } })
+    vi.stubGlobal('window', { leekWriterAPI: { invoke } })
 
     const result = await listChaptersTool.execute({}, createAgentExecutionContext())
 
@@ -134,7 +134,7 @@ describe('agent project read tools', () => {
       if (channel === 'db:draft-list-all') throw new Error('draft list failed')
       throw new Error(`Unexpected IPC channel: ${channel}`)
     })
-    vi.stubGlobal('window', { yauWriterAPI: { invoke } })
+    vi.stubGlobal('window', { leekWriterAPI: { invoke } })
 
     await expect(listChaptersTool.execute({}, createAgentExecutionContext())).resolves.toMatchObject({
       success: false,
@@ -152,7 +152,7 @@ describe('agent project read tools', () => {
       error: missingFileError,
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: {
+      leekWriterAPI: {
         invoke,
         on: vi.fn(),
         once: vi.fn(),
@@ -189,7 +189,7 @@ describe('agent project read tools', () => {
       throw new Error(`Unexpected IPC channel: ${channel}`)
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: {
+      leekWriterAPI: {
         invoke,
         on: vi.fn(),
         once: vi.fn(),
@@ -222,7 +222,7 @@ describe('agent project read tools', () => {
       if (channel === 'db:project-core-get') throw new Error('𠀀𠀁')
       throw new Error(`Unexpected IPC channel: ${channel}`)
     })
-    vi.stubGlobal('window', { yauWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn() } })
+    vi.stubGlobal('window', { leekWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn() } })
     const context = createAgentExecutionContext()
 
     await expect(readFileTool.execute({ file_path: 'notes.md' }, context)).resolves.toMatchObject({ error: 'Could not read the file' })
@@ -235,7 +235,7 @@ describe('agent project read tools', () => {
     })
     // reject 的值是 undefined（没有任何原因）。
     const invoke = vi.fn(() => Promise.reject(undefined))
-    vi.stubGlobal('window', { yauWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn() } })
+    vi.stubGlobal('window', { leekWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn() } })
     const context = createAgentExecutionContext()
     for (const result of [
       await readArchitectureTool.execute({}, context),
@@ -252,7 +252,7 @@ describe('agent project read tools', () => {
     const invoke = vi.fn()
       .mockResolvedValueOnce([hit])
       .mockResolvedValueOnce([{ ...hit, rerankFallback: 'timeout' }])
-    vi.stubGlobal('window', { yauWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn() } })
+    vi.stubGlobal('window', { leekWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn() } })
     const context = createAgentExecutionContext()
 
     const plain = await searchKnowledgeTool.execute({ query: '守塔人' }, context)
@@ -273,7 +273,7 @@ describe('agent project read tools', () => {
       .mockResolvedValueOnce({ success: false, errorCode: 'LEGACY_VECTOR_MIGRATION_BLOCKED', error: '旧版知识库数据需要先修复' })
       .mockResolvedValueOnce({ success: false, errorCode: 'LEGACY_VECTOR_MIGRATION_BLOCKED', error: 'Legacy knowledge-base data must be repaired' })
       .mockResolvedValueOnce({ success: false, errorCode: 'LEGACY_VECTOR_MIGRATION_BLOCKED', error: '旧版知识库数据需要先修复' })
-    vi.stubGlobal('window', { yauWriterAPI: { invoke } })
+    vi.stubGlobal('window', { leekWriterAPI: { invoke } })
     const context = createAgentExecutionContext()
 
     // 登记过的码按作品写作语言说明，不把主进程转来的中文原文交给英文作品。
@@ -302,7 +302,7 @@ describe('agent project read tools', () => {
     let resolveRead: ((value: unknown) => void) | undefined
     const invoke = vi.fn(() => new Promise<unknown>((resolve) => { resolveRead = resolve }))
     vi.stubGlobal('window', {
-      yauWriterAPI: {
+      leekWriterAPI: {
         invoke,
         on: vi.fn(),
         once: vi.fn(),

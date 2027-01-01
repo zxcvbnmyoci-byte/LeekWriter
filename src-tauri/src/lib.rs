@@ -74,7 +74,7 @@ async fn dispatch_channel(
         return handlers::cloud_backup::handle(state, channel, args).await;
     }
 
-    if channel.starts_with("yauwriter-mcp:") {
+    if channel.starts_with("leekwriter-mcp:") {
         return mcp::handle_ipc(app, state, channel, args).await;
     }
 
@@ -170,12 +170,12 @@ mod tests {
     }
 
     #[test]
-    fn schema_v14_and_core_crud_work() {
+    fn schema_v15_and_core_crud_work() {
         let (dir, conn) = temp_db();
         let ver: i64 = conn
             .pragma_query_value(None, "user_version", |r| r.get(0))
             .unwrap();
-        assert_eq!(ver, 14);
+        assert_eq!(ver, 15);
 
         update_project_core_from_json(
             &conn,
@@ -209,7 +209,7 @@ mod tests {
         save_creative_variant_slot(&conn, "draft", "chapter:1", 1, "草稿一", "楚天生初试拳法。").unwrap();
         save_creative_variant_slot(&conn, "draft", "chapter:1", 2, "草稿二", "楚天生河畔悟道，心神大震。").unwrap();
         let group = get_creative_variant_group(&conn, "draft", "chapter:1");
-        assert_eq!(group["slots"].as_object().unwrap().len(), 4);
+        assert_eq!(group["slots"].as_object().unwrap().len(), 6);
         assert_eq!(group["slots"]["1"]["title"], "草稿一");
         assert_eq!(group["slots"]["2"]["title"], "草稿二");
 
@@ -328,13 +328,31 @@ mod tests {
     }
 
     #[test]
+    fn copied_guides_match_the_registered_mcp_tools() {
+        use std::collections::BTreeSet;
+        let definitions = crate::mcp::tool_definitions();
+        let tools = definitions.as_array().unwrap();
+        let names: BTreeSet<_> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
+        assert_eq!(names.len(), tools.len());
+        for guide in [
+            include_str!("../../src/components/stage/agent-guide.zh-CN.md"),
+            include_str!("../../src/components/stage/agent-guide.en-US.md"),
+        ] {
+            assert_eq!(guide.matches("<!-- MCP_CONFIG -->").count(), 1);
+            let mentioned = guide.split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+                .filter(|s| s.starts_with("leekwriter_")).collect::<BTreeSet<_>>();
+            assert_eq!(mentioned, names);
+        }
+    }
+
+    #[test]
     fn p0_mcp_config_and_export_snapshot_contracts_match_frontend() {
-        // 1. yauwriter-mcp:config must be pure JSON pointing to native Rust --mcp-stdio binary
+        // 1. leekwriter-mcp:config must be pure JSON pointing to native Rust --mcp-stdio binary
         let raw = crate::mcp::format_mcp_config_json(std::path::Path::new("/Applications/LeekWriter.app/Contents/MacOS/leekwriter"), 43129);
         let parsed: Value = serde_json::from_str(&raw).expect("config must be valid JSON");
-        assert_eq!(parsed["mcpServers"]["yauwriter"]["command"], "/Applications/LeekWriter.app/Contents/MacOS/leekwriter");
-        assert_eq!(parsed["mcpServers"]["yauwriter"]["args"], json!(["--mcp-stdio"]));
-        assert_eq!(parsed["mcpServers"]["yauwriter"]["env"]["YAUWRITER_MCP_PORT"], "43129");
+        assert_eq!(parsed["mcpServers"]["leekwriter"]["command"], "/Applications/LeekWriter.app/Contents/MacOS/leekwriter");
+        assert_eq!(parsed["mcpServers"]["leekwriter"]["args"], json!(["--mcp-stdio"]));
+        assert_eq!(parsed["mcpServers"]["leekwriter"]["env"]["LEEKWRITER_MCP_PORT"], "43129");
 
         // 2. db:draft-export-snapshot array & authority receipt boolean
         let (dir, conn) = temp_db();
@@ -584,7 +602,7 @@ mod tests {
         let (no_lock_res, _) = crate::mcp::execute_mcp_tool_sync(
             &state,
             "agent-1",
-            "yauwriter_save_draft",
+            "leekwriter_save_draft",
             &json!({ "chapterNumber": 2, "content": "未锁书写入" }),
         )
         .unwrap();
@@ -627,7 +645,7 @@ mod tests {
         let (saved_res, _) = crate::mcp::execute_mcp_tool_sync(
             &state,
             "agent-1",
-            "yauwriter_save_draft",
+            "leekwriter_save_draft",
             &json!({ "chapterNumber": 2, "content": "AI 锁书期间写入的第二章。" }),
         )
         .unwrap();
@@ -638,7 +656,7 @@ mod tests {
         let (bad_rev, _) = crate::mcp::execute_mcp_tool_sync(
             &state,
             "agent-1",
-            "yauwriter_save_draft",
+            "leekwriter_save_draft",
             &json!({ "chapterNumber": 2, "content": "冲突覆盖", "expectedRevision": "wrong-rev" }),
         )
         .unwrap();
@@ -648,7 +666,7 @@ mod tests {
         let (ok_rev, _) = crate::mcp::execute_mcp_tool_sync(
             &state,
             "agent-1",
-            "yauwriter_save_draft",
+            "leekwriter_save_draft",
             &json!({ "chapterNumber": 2, "content": "AI 更新后的第二章。", "expectedRevision": rev1 }),
         )
         .unwrap();
@@ -807,7 +825,7 @@ mod tests {
         assert_eq!(locked_del["errorCode"], "PROJECT_LOCKED_BY_AGENT");
         assert!(dir.exists());
 
-        // 6. MCP yauwriter_save_draft validates expectedRevision against finalized chapter without mutating title
+        // 6. MCP leekwriter_save_draft validates expectedRevision against finalized chapter without mutating title
         {
             let inner = state.inner.lock().unwrap();
             let db = &inner.writing_lock.as_ref().unwrap().db;
@@ -819,7 +837,7 @@ mod tests {
         let (read_res, _) = crate::mcp::execute_mcp_tool_sync(
             &state,
             "agent-sec",
-            "yauwriter_read_chapter",
+            "leekwriter_read_chapter",
             &json!({ "chapterNumber": 1 }),
         )
         .unwrap();
@@ -829,7 +847,7 @@ mod tests {
         let (bad_save, _) = crate::mcp::execute_mcp_tool_sync(
             &state,
             "agent-sec",
-            "yauwriter_save_draft",
+            "leekwriter_save_draft",
             &json!({
                 "chapterNumber": 1,
                 "title": "被错误篡改的标题",
@@ -851,7 +869,7 @@ mod tests {
         let (ok_save, _) = crate::mcp::execute_mcp_tool_sync(
             &state,
             "agent-sec",
-            "yauwriter_save_draft",
+            "leekwriter_save_draft",
             &json!({
                 "chapterNumber": 1,
                 "title": "修订标题",
@@ -871,7 +889,7 @@ mod tests {
                  PRAGMA user_version = 5;",
             )
             .unwrap();
-        crate::db::schema::ensure_schema_v14(&legacy_db).unwrap();
+        crate::db::schema::ensure_schema(&legacy_db).unwrap();
         let legacy_ver: i64 = legacy_db
             .pragma_query_value(None, "user_version", |r| r.get(0))
             .unwrap();

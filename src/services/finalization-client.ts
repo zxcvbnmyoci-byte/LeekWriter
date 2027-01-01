@@ -4,14 +4,14 @@ import type { ProjectSessionContext } from '../shared/ipc-channels'
 import type { FinalizationSnapshot } from './finalization-snapshot'
 import { useLocaleStore } from '../stores/locale-store'
 
-interface YauWriterInvokeApi {
+interface LeekWriterInvokeApi {
   invoke(channel: string, ...args: unknown[]): Promise<unknown>
 }
 
-function getYauWriterApi(): YauWriterInvokeApi {
-  const api = (window as unknown as { yauWriterAPI?: YauWriterInvokeApi }).yauWriterAPI
-  // i18n-exempt: 只在 Electron 以外（单元测试、纯浏览器调试）出现，作者用的桌面应用总有 yauWriterAPI
-  // i18n-exempt: 只在 Electron 以外（单元测试、纯浏览器调试）出现，作者用的桌面应用总有 yauWriterAPI
+function getLeekWriterApi(): LeekWriterInvokeApi {
+  const api = (window as unknown as { leekWriterAPI?: LeekWriterInvokeApi }).leekWriterAPI
+  // i18n-exempt: 只在 Electron 以外（单元测试、纯浏览器调试）出现，作者用的桌面应用总有 leekWriterAPI
+  // i18n-exempt: 只在 Electron 以外（单元测试、纯浏览器调试）出现，作者用的桌面应用总有 leekWriterAPI
   if (!api) throw new Error('不在 Electron 环境中，无法提交定稿')
   return api
 }
@@ -24,7 +24,7 @@ export async function commitFinalizationSnapshot(
   if (!sameProjectSessionContext(snapshot.projectSession, currentSession)) {
     throw new Error(useLocaleStore.getState().text('项目会话已变化，已拒绝提交旧定稿快照', 'The book session changed, so the earlier finalization was not submitted.'))
   }
-  return getYauWriterApi().invoke(
+  return getLeekWriterApi().invoke(
     'finalization:commit',
     snapshot,
     snapshot.projectSession,
@@ -40,7 +40,7 @@ export async function retryFinalizationPublication(
   if (!sameProjectSessionContext(projectSession, currentSession)) {
     throw new Error(useLocaleStore.getState().text('项目会话已变化，已拒绝实体稿重试', 'The book session changed, so the manuscript file was not written again.'))
   }
-  return getYauWriterApi().invoke(
+  return getLeekWriterApi().invoke(
     'finalization:retry',
     finalizationId,
     projectSession,

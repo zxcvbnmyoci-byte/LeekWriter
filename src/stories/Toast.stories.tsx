@@ -3,7 +3,7 @@ import { toast } from '../components/ui/Toast'
 import { Button } from '../components/ui/Button'
 
 const meta = {
-  title: 'YauWriter UI/Toast',
+  title: 'LeekWriter UI/Toast',
   parameters: {
     docs: {
       description: {

@@ -8,7 +8,7 @@ const path = require('node:path')
 const childProcess = require('node:child_process')
 const { syncBuiltinESMExports } = require('node:module')
 const { createHash } = require('node:crypto')
-const installed = Symbol.for('yauwriter.vitest-worker-diagnostics')
+const installed = Symbol.for('leekwriter.vitest-worker-diagnostics')
 
 function emit(event, metadata = {}) {
   try {

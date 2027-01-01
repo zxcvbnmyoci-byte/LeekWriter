@@ -36,7 +36,7 @@ beforeEach(() => {
   authorRelations = ['师徒']
   setActiveProjectSessionContext(session)
   invoke = vi.fn(async (channel: string) => channel === LIST ? [card(authorRelations)] : [])
-  Object.defineProperty(window, 'yauWriterAPI', { configurable: true, value: { invoke, on: () => () => {} } })
+  Object.defineProperty(window, 'leekWriterAPI', { configurable: true, value: { invoke, on: () => () => {} } })
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)

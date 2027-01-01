@@ -53,7 +53,7 @@ beforeEach(() => {
       if (channel === 'generation:begin') throw new Error('PLANNING_ENTRY_BOUNDARY_OBSERVED')
       throw new Error(`Unexpected IPC ${channel}`)
     })
-  Object.defineProperty(window, 'yauWriterAPI', { configurable: true, value: {
+  Object.defineProperty(window, 'leekWriterAPI', { configurable: true, value: {
     invoke, on: vi.fn(() => () => {}), once: vi.fn(), send: vi.fn(),
   } })
   container = document.createElement('div')
@@ -64,7 +64,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   container.remove()
-  Reflect.deleteProperty(window, 'yauWriterAPI')
+  Reflect.deleteProperty(window, 'leekWriterAPI')
   setActiveProjectSessionContext(null)
   useProjectStore.setState(originalProject)
   useLocaleStore.setState(originalLocale)

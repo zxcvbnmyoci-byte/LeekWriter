@@ -8,7 +8,7 @@ const stored = { view: { handle, status: 'completed', artifacts: [] }, modelId: 
   context: { projectId: '项目', kind: 'plan', input: { kind: 'plan', chapterNumber: 2 } },
   attemptCount: 1, sourceStatus: 'current', artifact, result, effects: [] }
 function setup(invoke: ReturnType<typeof vi.fn>) {
-  vi.stubGlobal('window', { yauWriterAPI: { invoke, on: () => () => {} } })
+  vi.stubGlobal('window', { leekWriterAPI: { invoke, on: () => () => {} } })
   return createGraphGeneration(session)
 }
 afterEach(() => vi.unstubAllGlobals())
@@ -98,7 +98,7 @@ it('服务商以上下文超长拒绝时，先读回失败的运行，再以登�
     if (channel === 'graph-generation:execute') { executed = true; return { run: settled.view, outcome: failed } }
     throw new Error(channel)
   })
-  vi.stubGlobal('window', { yauWriterAPI: { invoke, on: () => () => {} } })
+  vi.stubGlobal('window', { leekWriterAPI: { invoke, on: () => () => {} } })
   const recovery = await createGraphGeneration(session).open({ handle }).then(async () => {
     const client = createGraphGeneration(session)
     await client.open({ handle })

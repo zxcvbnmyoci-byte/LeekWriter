@@ -8,7 +8,7 @@ import { useLocaleStore } from '../locale-store'
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const initial = useLocaleStore.getState()
-const win = window as unknown as { yauWriterAPI?: { invoke: (channel: string) => Promise<unknown>; on: () => () => void } }
+const win = window as unknown as { leekWriterAPI?: { invoke: (channel: string) => Promise<unknown>; on: () => () => void } }
 let root: Root | undefined
 let host: HTMLDivElement | undefined
 
@@ -22,12 +22,12 @@ afterEach(async () => {
   host?.remove()
   root = undefined
   host = undefined
-  delete win.yauWriterAPI
+  delete win.leekWriterAPI
   useLocaleStore.setState(initial, true)
 })
 
 it('组件里用 hook 取的 text：日文界面显示写了的日文，没写的显示英文；切回中文、英文照旧', async () => {
-  win.yauWriterAPI = { invoke: async () => ({ success: true }), on: () => () => undefined }
+  win.leekWriterAPI = { invoke: async () => ({ success: true }), on: () => () => undefined }
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)

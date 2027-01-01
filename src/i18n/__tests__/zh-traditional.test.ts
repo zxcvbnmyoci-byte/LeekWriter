@@ -12,7 +12,7 @@ describe('toTraditionalChinese and zh-TW catalog', () => {
   })
 
   it('preserves ASCII identifiers, numbers, and interpolation placeholders', () => {
-    expect(toTraditionalChinese('调用 yauwriter_save_plot_tree 保存 {count} 条线索')).toBe('調用 yauwriter_save_plot_tree 儲存 {count} 條線索')
+    expect(toTraditionalChinese('调用 leekwriter_save_plot_tree 保存 {count} 条线索')).toBe('調用 leekwriter_save_plot_tree 儲存 {count} 條線索')
   })
 
   it('provides a complete zh-TW catalog matching every zh-CN key', () => {

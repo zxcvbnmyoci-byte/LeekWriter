@@ -155,7 +155,7 @@ function stubIpc(
 ): void {
   mainFixture = new ReviewRevisionRuntimeFixture(invoke)
   vi.stubGlobal('window', {
-    yauWriterAPI: {
+    leekWriterAPI: {
       invoke: (channel: string, ...args: unknown[]) => (
         channel === 'prompt:load-global'
           ? Promise.resolve({ templates: [], diagnostics: [] })

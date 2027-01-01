@@ -9,6 +9,7 @@ import type { ReviewCycleProjection } from '../../../../shared/review-cycle'
 import { createHumanConfirmedReviewSnapshot, parseHumanConfirmedReviewSnapshot, serializeHumanConfirmedReviewSnapshot } from '../../../../shared/human-confirmed-review'
 import { globalEventBus } from '../../../../shared/event-bus'
 import { setActiveProjectSessionContext } from '../../../../shared/project-session-context'
+import { useWriterAssistantStore } from '../../../../stores/writer-assistant-store'
 import { useDraftStore } from '../../../../stores/draft-store'
 import { useEditorStore } from '../../../../stores/editor-store'
 import { useLLMStore } from '../../../../stores/llm-store'
@@ -95,7 +96,7 @@ afterEach(async () => {
   host?.remove()
   root = undefined
   host = undefined
-  Reflect.deleteProperty(window, 'yauWriterAPI')
+  Reflect.deleteProperty(window, 'leekWriterAPI')
   setActiveProjectSessionContext(null)
   useEditorStore.setState(original.editor, true)
   useProjectStore.setState(original.project, true)
@@ -443,6 +444,31 @@ describe('单章视图的主按钮随五种状态变化', () => {
     await expect.element(sheet.getByText('第 2 章写明母亲在他出生前离开。').first()).toBeVisible()
     expect(sheet.getByText('复验：已解决').elements()).toHaveLength(2)
     expect(sheet.getByText('复验：未解决').elements()).toHaveLength(1)
+  })
+
+  it('辅助面板将第六份正文直接提交给当前章定稿流程', async () => {
+    const originalDrawer = useWriterAssistantStore.getState()
+    const invoke = backend.invoke.getMockImplementation()!
+    backend.invoke.mockImplementation(async (channel, ...args) => {
+      if (channel === 'db:creative-variants-get') return { slots: { 1: { content: ORIGINAL }, 6: { content: '第六稿的结尾。' } } }
+      if (channel === 'db:creative-variant-save') return { success: true, entry: args[0] }
+      return invoke(channel, ...args)
+    })
+    const draft = backend.addDraft({ status: 'draft' })
+    useWriterAssistantStore.setState({ drawerOpen: true, drawerTab: 'assist' })
+    try {
+      await mount()
+      await openDraft(draft.id)
+      await expect.element(page.getByRole('button', { name: '定稿草稿 6' })).toBeEnabled()
+      await click('定稿草稿 6')
+      await vi.waitFor(() => expect(workflows.createFinalizeWorkflow).toHaveBeenCalledOnce())
+      const [params] = workflows.createFinalizeWorkflow.mock.calls[0]
+      expect(params.snapshot.content).toBe('第六稿的结尾。')
+      expect(params.snapshot.draftId).toBe(draft.id)
+      expect(draft.content).toBe('第六稿的结尾。')
+    } finally {
+      await act(async () => useWriterAssistantStore.setState(originalDrawer, true))
+    }
   })
 
   it('已修稿：主按钮是定稿，确认后以当前正文（含未保存修改）提交定稿', async () => {

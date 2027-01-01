@@ -44,7 +44,7 @@ beforeEach(() => {
     if (channel === 'db:recovery-candidate-update') return { success: true, candidate: { ...candidate, visibleText: args[1] as string } }
     throw new Error(`未配置调用：${channel}`)
   })
-  Object.defineProperty(window, 'yauWriterAPI', { configurable: true, value: { invoke, on: () => () => {} } })
+  Object.defineProperty(window, 'leekWriterAPI', { configurable: true, value: { invoke, on: () => () => {} } })
   useProjectStore.setState({ currentProject: { id: session.projectId, path: session.projectPath, sessionLease: session.leaseId, name: '灯塔', novelConfig: {} } as unknown as ProjectData })
   setActiveProjectSessionContext(session)
   useWorkflowStore.setState({ activeRuns: [], history: [], waitingRuns: {}, globalLogs: [] })

@@ -43,7 +43,7 @@ afterEach(async () => {
   host = undefined
   vi.restoreAllMocks()
   localStorage.removeItem(APPEARANCE_STORAGE_KEY)
-  document.getElementById('yauwriter-ink-overlay')?.remove()
+  document.getElementById('leekwriter-ink-overlay')?.remove()
 })
 
 describe('新外壳渲染出错', () => {
@@ -182,7 +182,7 @@ describe('退出确认与错误提示谁后弹出谁在上面', () => {
     root = createRoot(host)
     await act(async () => root!.render(<Harness />))
     // 退出确认没弹出时宿主里没有它的节点：Radix 1.1 的 Portal 随 open 挂载，弹出时才排到已有提示之后
-    expect(document.querySelector('#yauwriter-ink-overlay .stage-exit-scrim, #yauwriter-ink-overlay .stage-exit-dialog')).toBeNull()
+    expect(document.querySelector('#leekwriter-ink-overlay .stage-exit-scrim, #leekwriter-ink-overlay .stage-exit-dialog')).toBeNull()
     // 提示写得长，比退出确认高，上下沿露在退出确认外面
     const alerted = alertError(['导出失败：磁盘忙', ...Array.from({ length: 14 }, (_, index) => `第 ${index + 1} 份文件没有写入。`)].join('\n'))
     const prompt = page.getByRole('alertdialog', { name: '发生错误' })
@@ -214,6 +214,6 @@ describe('渲染期不建纸墨宿主', () => {
     root = createRoot(host)
     await act(async () => root!.render(<Suspense fallback={<p>读取中</p>}>{dialog()}<Pending /></Suspense>))
     expect(host.textContent).toBe('读取中')
-    expect(document.getElementById('yauwriter-ink-overlay')).toBeNull()
+    expect(document.getElementById('leekwriter-ink-overlay')).toBeNull()
   })
 })

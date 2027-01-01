@@ -10,7 +10,7 @@ const desktopStartup: AppearanceBootstrapDependencies = {
   acknowledgeReadback: ack => ipc.invoke('startup:appearance-ack', ack),
 }
 const loadApp = () => import('../../App')
-const MIGRATION_NOTICE_STORAGE_KEY = 'yauwriter-dismissed-migration-generation'
+const MIGRATION_NOTICE_STORAGE_KEY = 'leekwriter-dismissed-migration-generation'
 
 /** Business modules are not imported until main and the renderer storage writer acknowledge readiness. */
 export default function RendererStartup({

@@ -525,22 +525,22 @@ function decodeCompleteNovelConfig(
     const fenced = /^```json[ \t]*\r?\n([\s\S]*?)\r?\n```$/iu.exec(trimmed)
     value = JSON.parse(fenced?.[1].trim() ?? trimmed)
   } catch {
-    throw new Error(text('AI 返回的小说配置不是完整 JSON 对象', 'The YauWriter configuration is not a complete JSON object.'))
+    throw new Error(text('AI 返回的小说配置不是完整 JSON 对象', 'The LeekWriter configuration is not a complete JSON object.'))
   }
-  if (!isRecord(value)) throw new Error(text('AI 返回的小说配置必须是 JSON 对象', 'The YauWriter configuration must be a JSON object.'))
+  if (!isRecord(value)) throw new Error(text('AI 返回的小说配置必须是 JSON 对象', 'The LeekWriter configuration must be a JSON object.'))
 
   const textFields: Record<(typeof REQUIRED_CONFIG_TEXT_FIELDS)[number], string> = {} as never
   for (const field of REQUIRED_CONFIG_TEXT_FIELDS) {
     if (typeof value[field] !== 'string' || !value[field].trim()) {
-      throw new Error(text(`AI 返回的小说配置缺少非空字段：${field}`, `The YauWriter configuration is missing the non-empty field ${field}.`))
+      throw new Error(text(`AI 返回的小说配置缺少非空字段：${field}`, `The LeekWriter configuration is missing the non-empty field ${field}.`))
     }
     textFields[field] = value[field].trim()
   }
   if (typeof value.plotStructure !== 'string' || !PLOT_STRUCTURES.has(value.plotStructure as NovelConfig['plotStructure'])) {
-    throw new Error(text('AI 返回的小说配置包含非法 plotStructure', 'The YauWriter configuration has an invalid plotStructure.'))
+    throw new Error(text('AI 返回的小说配置包含非法 plotStructure', 'The LeekWriter configuration has an invalid plotStructure.'))
   }
   if (typeof value.narrativePOV !== 'string' || !NARRATIVE_POVS.has(value.narrativePOV as NovelConfig['narrativePOV'])) {
-    throw new Error(text('AI 返回的小说配置包含非法 narrativePOV', 'The YauWriter configuration has an invalid narrativePOV.'))
+    throw new Error(text('AI 返回的小说配置包含非法 narrativePOV', 'The LeekWriter configuration has an invalid narrativePOV.'))
   }
   for (const [field, expected] of [
     ['totalChapters', expectedTotalChapters],
@@ -555,12 +555,12 @@ function decodeCompleteNovelConfig(
     )) {
       throw new Error(text(
         `AI 返回的小说配置包含无效 ${field}，不得回退或覆盖作者设置`,
-        `The YauWriter configuration has an invalid ${field}; it may not replace or override the author's setting.`,
+        `The LeekWriter configuration has an invalid ${field}; it may not replace or override the author's setting.`,
       ))
     }
   }
   if (value.referenceWorks !== undefined && typeof value.referenceWorks !== 'string') {
-    throw new Error(text('AI 返回的小说配置包含无效 referenceWorks', 'The YauWriter configuration has an invalid referenceWorks.'))
+    throw new Error(text('AI 返回的小说配置包含无效 referenceWorks', 'The LeekWriter configuration has an invalid referenceWorks.'))
   }
 
   return {
@@ -793,7 +793,7 @@ export class GenerateConfigCommand extends BaseWorkflowCommand<string> {
       const detail = displayedErrorMessage(context.interfaceLocale, e)
       throw new Error(text(
         `AI 返回的小说配置不完整或无效，结果未应用。详细信息：${detail}`,
-        `The YauWriter configuration was incomplete or invalid, so the result was not applied. Details: ${detail}`,
+        `The LeekWriter configuration was incomplete or invalid, so the result was not applied. Details: ${detail}`,
       ))
     }
     if (!isGeneratedGlobalGuidanceValid(parsed.globalGuidance)) {

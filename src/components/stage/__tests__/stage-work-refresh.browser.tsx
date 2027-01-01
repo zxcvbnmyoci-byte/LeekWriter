@@ -74,7 +74,7 @@ beforeEach(async () => {
       default: throw new Error(`unexpected IPC ${channel}`)
     }
   }
-  Object.defineProperty(window, 'yauWriterAPI', { configurable: true, value: { invoke, on: () => () => {}, once: () => {}, send: () => {} } })
+  Object.defineProperty(window, 'leekWriterAPI', { configurable: true, value: { invoke, on: () => () => {}, once: () => {}, send: () => {} } })
   await act(async () => {
     setActiveProjectSessionContext(CURRENT)
     useStageStore.setState({ work: null, spineFacts: null })
@@ -93,7 +93,7 @@ afterEach(async () => {
   host?.remove()
   setActiveProjectSessionContext(null)
   for (const restore of restores) restore()
-  Reflect.deleteProperty(window, 'yauWriterAPI')
+  Reflect.deleteProperty(window, 'leekWriterAPI')
 })
 
 describe('放弃大纲恢复稿后流程脊的架构状态（#608）', () => {

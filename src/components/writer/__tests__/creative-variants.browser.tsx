@@ -5,6 +5,9 @@ import { page } from 'vitest/browser'
 import { setActiveProjectSessionContext } from '../../../shared/project-session-context'
 import type { ProjectData } from '../../../shared/ipc-channels'
 import { useProjectStore } from '../../../stores/project-store'
+import { QuickFinalizeCard } from '../WriterRightDrawer'
+import DraftVariantsBar from '../DraftVariantsBar'
+import '../writer-assistant.css'
 import CreativeVariantsWorkbench from '../CreativeVariantsWorkbench'
 
 const session = { projectId: 'book', leaseId: 'one', projectPath: '/books/test' }
@@ -34,13 +37,13 @@ beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   invoke.mockReset().mockImplementation(async (channel: string, params: unknown) => {
     if (channel === 'db:creative-variants-get') return {
-      slots: Object.fromEntries([1, 2, 3, 4].map(slot => [slot, { content: '' }])), finalization: null,
+      slots: Object.fromEntries([1, 2, 3, 4, 5, 6].map(slot => [slot, { content: '' }])), finalization: null,
     }
     if (channel === 'db:creative-variant-save') return { success: true, entry: params }
     if (channel === 'db:creative-variant-finalize') return { success: true, finalization: { ...(params as object), finalizedAt: '2026-01-01 00:00:00' } }
     throw new Error(channel)
   })
-  vi.stubGlobal('yauWriterAPI', { invoke })
+  vi.stubGlobal('leekWriterAPI', { invoke })
   open(session.leaseId)
 })
 
@@ -79,4 +82,37 @@ describe('细纲候选自动保存', () => {
       'db:creative-variants-get', 'db:creative-variant-save', 'db:creative-variant-finalize',
     ])
   })
+})
+
+it.each(['outline', 'blueprint'] as const)('辅助面板能直接选第六份 %s 定稿，保留空位', async kind => {
+  const scopeKey = kind === 'outline' ? 'book' : 'chapter:2'
+  invoke.mockResolvedValueOnce({ slots: { 1: { content: '首稿' }, 6: { content: '风暴来临' } } })
+  await act(async () => root.render(<>
+    <CreativeVariantsWorkbench kind={kind} scopeKey={scopeKey} projectKey={session.projectPath} />
+    <QuickFinalizeCard />
+  </>))
+  const buttons = host.querySelectorAll<HTMLButtonElement>('.wa-quick-finals button')
+  expect(buttons).toHaveLength(6)
+  expect(buttons[4].disabled).toBe(true)
+  expect(buttons[5].disabled).toBe(false)
+  if (kind === 'blueprint') expect(host.querySelector('textarea')!.offsetHeight).toBeGreaterThanOrEqual(400)
+  await act(async () => buttons[5].click())
+  expect(invoke).toHaveBeenCalledWith('db:creative-variant-finalize',
+    expect.objectContaining({ sourceSlot: 6, scopeKey, kind, content: '风暴来临' }), session.projectPath, session)
+  expect(host.querySelector('textarea')!.value).toBe('风暴来临')
+})
+
+it('重开正文时识别草稿五，直接定稿草稿六，不能误写第一份', async () => {
+  const body = { current: '第五版' }
+  const onQuickFinalize = vi.fn(async () => {})
+  invoke.mockResolvedValueOnce({ slots: { 1: { content: '保留' }, 5: { content: '第五版' }, 6: { content: '第六版' } } })
+  await act(async () => root.render(<>
+    <DraftVariantsBar chapterNumber={5} projectKey={session.projectPath} editable currentContent={body.current}
+      currentBodyRef={body} onApplySlotContent={async value => { body.current = value }} onQuickFinalize={onQuickFinalize} />
+    <QuickFinalizeCard />
+  </>))
+  expect(host.querySelector('.wa-draft-slot-btn[aria-selected="true"]')?.textContent).toContain('草稿5')
+  await act(async () => host.querySelectorAll<HTMLButtonElement>('.wa-quick-finals button')[5].click())
+  expect(onQuickFinalize).toHaveBeenCalledWith('第六版')
+  expect(invoke.mock.calls.filter(([key]) => key === 'db:creative-variant-save').map(([, params]) => params.slot)).toEqual([5, 6])
 })

@@ -1,3 +1,4 @@
+import { useQuickFinalize } from './quick-finalize'
 import { readNoteDraft } from '../../services/note-draft'
 import { saveBookExtra } from '../../services/book-extras'
 import { useNotebook, saveNotes, loadNotes, type Note } from '../../services/writer-notes'
@@ -393,6 +394,34 @@ function FormatTab() {
   )
 }
 
+export function QuickFinalizeCard() {
+  const text = useLocaleStore(s => s.text)
+  const target = useQuickFinalize(s => s.target)
+  const chapter = target?.scopeKey.split(':')[1]
+  const label = target?.kind === 'outline' ? text('全书大纲', 'Outline')
+    : target?.kind === 'blueprint'
+      ? (chapter ? text(`第 ${chapter} 章细纲`, `Ch. ${chapter} plan`) : text('全书细纲', 'Book plan'))
+      : chapter ? text(`第 ${chapter} 章正文`, `Ch. ${chapter} prose`) : ''
+  return (
+    <div className="wa-card">
+      <div className="wa-card-head">
+        <h4 className="wa-card-title">{text('一键定稿', 'Quick finalize')}</h4>
+        <span className="wa-card-meta">{label}</span>
+      </div>
+      <div className="wa-quick-finals">
+        {CREATIVE_VARIANT_SLOTS.map(slot => (
+          <button type="button" className="wa-editor-bar-btn" key={slot}
+            disabled={!target?.enabled.includes(slot)}
+            onClick={() => void target?.run(slot)}>
+            {text(`定稿草稿 ${slot}`, `Finalize #${slot}`)}
+          </button>
+        ))}
+      </div>
+      {!target && <span className="wa-card-meta">{text('打开正文、细纲或大纲即可定稿', 'Open a chapter, blueprint or outline to finalize')}</span>}
+    </div>
+  )
+}
+
 function AssistTab({ chapterNumber }: { chapterNumber?: number }) {
   const text = useLocaleStore(s => s.text)
   const setGlobalSearchOpen = useWriterAssistantStore(s => s.setGlobalSearchOpen)
@@ -429,6 +458,7 @@ function AssistTab({ chapterNumber }: { chapterNumber?: number }) {
 
   return (
     <>
+      <QuickFinalizeCard />
       <div className="wa-card">
         <div className="wa-card-head">
           <h4 className="wa-card-title">{text('全书工具箱', 'Book Utilities')}</h4>
@@ -708,15 +738,15 @@ function StatsTab({ projectKey }: { projectKey: string }) {
       {stats && (
         <div className="wa-card">
           <div className="wa-card-head">
-            <h4 className="wa-card-title">{text('草稿 1–4 总字数', 'Drafts 1–4 Totals')}</h4>
+            <h4 className="wa-card-title">{text('草稿 1–6 总字数', 'Drafts 1–6 Totals')}</h4>
             <span className="wa-chapter-badge">
               {text(`合计 ${stats.draftAllSlotsTotalWords.toLocaleString(locale)} 字`, `${stats.draftAllSlotsTotalWords.toLocaleString(locale)} total`)}
             </span>
           </div>
           <ul className="wa-stat-slot-list">
             {CREATIVE_VARIANT_SLOTS.map(slot => {
-              const words = stats.draftSlotTotals[slot]
-              const chapters = stats.draftSlotChapterCounts[slot]
+              const words = stats.draftSlotTotals[slot] ?? 0
+              const chapters = stats.draftSlotChapterCounts[slot] ?? 0
               return (
                 <li key={slot} className="wa-stat-slot-row">
                   <span className="wa-stat-slot-label">{text(`草稿 ${slot} 总字数`, `Draft ${slot} total`)}</span>

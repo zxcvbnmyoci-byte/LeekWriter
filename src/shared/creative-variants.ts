@@ -1,8 +1,8 @@
 export type CreativeVariantKind = 'outline' | 'blueprint' | 'draft'
-export type CreativeVariantSlot = 1 | 2 | 3 | 4
+export type CreativeVariantSlot = 1 | 2 | 3 | 4 | 5 | 6
 
 export const CREATIVE_VARIANT_KINDS: readonly CreativeVariantKind[] = ['outline', 'blueprint', 'draft'] as const
-export const CREATIVE_VARIANT_SLOTS: readonly CreativeVariantSlot[] = [1, 2, 3, 4] as const
+export const CREATIVE_VARIANT_SLOTS: readonly CreativeVariantSlot[] = [1, 2, 3, 4, 5, 6] as const
 
 export interface CreativeVariantEntry {
   kind: CreativeVariantKind
@@ -11,6 +11,10 @@ export interface CreativeVariantEntry {
   title: string
   content: string
   updatedAt: string | null
+}
+
+export function readSlotContents(group: CreativeVariantGroup): Record<CreativeVariantSlot, string> {
+  return Object.fromEntries(CREATIVE_VARIANT_SLOTS.map(slot => [slot, group.slots[slot]?.content ?? ''])) as Record<CreativeVariantSlot, string>
 }
 
 export interface CreativeVariantFinalization {
@@ -45,7 +49,7 @@ export function isCreativeVariantKind(value: unknown): value is CreativeVariantK
 }
 
 export function isCreativeVariantSlot(value: unknown): value is CreativeVariantSlot {
-  return value === 1 || value === 2 || value === 3 || value === 4
+  return value === 1 || value === 2 || value === 3 || value === 4 || value === 5 || value === 6
 }
 
 export function variantKindLabel(kind: CreativeVariantKind): readonly [string, string] {

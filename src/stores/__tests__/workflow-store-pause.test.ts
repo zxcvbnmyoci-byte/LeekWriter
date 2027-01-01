@@ -22,7 +22,7 @@ function frozenSession(leaseId = 'lease-test-project') {
 beforeEach(() => {
   // 工作流夹具显式提供桌面桥接；未知调用仍拒绝，避免掩盖真实 IPC 缺失。
   vi.stubGlobal('window', {
-    yauWriterAPI: {
+    leekWriterAPI: {
       invoke: vi.fn(async (channel: string) => {
         if (channel === 'skills:list-user') return []
         if (channel === 'fs:check-exists') return false
@@ -903,7 +903,7 @@ describe('批量创作刚开始、写作 Skill 快照还在读取时，运行卡
     let release!: () => void
     const gate = new Promise<void>(resolve => { release = resolve })
     type Invoke = (channel: string, ...args: unknown[]) => Promise<unknown>
-    const invoke = (window as unknown as { yauWriterAPI: { invoke: ReturnType<typeof vi.fn<Invoke>> } }).yauWriterAPI.invoke
+    const invoke = (window as unknown as { leekWriterAPI: { invoke: ReturnType<typeof vi.fn<Invoke>> } }).leekWriterAPI.invoke
     const original = invoke.getMockImplementation()!
     invoke.mockImplementation(async (channel: string, ...args: unknown[]) => {
       if (channel === 'skills:list-user') await gate
@@ -1022,7 +1022,7 @@ describe('写作 Skill 快照还在读取时作者点了取消', () => {
     let release!: () => void
     const gate = new Promise<void>(resolve => { release = resolve })
     type Invoke = (channel: string, ...args: unknown[]) => Promise<unknown>
-    const invoke = (window as unknown as { yauWriterAPI: { invoke: ReturnType<typeof vi.fn<Invoke>> } }).yauWriterAPI.invoke
+    const invoke = (window as unknown as { leekWriterAPI: { invoke: ReturnType<typeof vi.fn<Invoke>> } }).leekWriterAPI.invoke
     const original = invoke.getMockImplementation()!
     invoke.mockImplementation(async (channel: string, ...args: unknown[]) => {
       if (channel === 'skills:list-user') await gate

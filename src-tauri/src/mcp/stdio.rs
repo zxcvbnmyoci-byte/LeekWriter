@@ -19,7 +19,7 @@ fn write_json_line(out: &mut impl Write, payload: &Value) {
 }
 
 /// 纯 Rust 原生 MCP stdio 桥接模式（`leekwriter --mcp-stdio`）。
-/// 直接替代原 Node.js 脚本 `scripts/yauwriter-mcp.mjs`，外部 Agent 无需安装 Node.js。
+/// 直接替代原 Node.js 脚本 `scripts/leekwriter-mcp.mjs`，外部 Agent 无需安装 Node.js。
 pub fn run_stdio_bridge() -> i32 {
     let rt = match tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -87,7 +87,7 @@ pub fn run_stdio_bridge() -> i32 {
                 let url = format!("http://127.0.0.1:{port}/mcp");
                 let mut req = client
                     .post(&url)
-                    .header("X-YauWriter-Writer", &writer_id)
+                    .header("X-LeekWriter-Writer", &writer_id)
                     .header("Content-Type", "application/json")
                     .header("Accept", "application/json, text/event-stream")
                     .header("Authorization", format!("Bearer {token}"));
@@ -136,7 +136,7 @@ pub fn run_stdio_bridge() -> i32 {
                                 "id": id,
                                 "error": {
                                     "code": -32000,
-                                    "message": "Open LeekWriter, enable MCP in Settings, and check that both sides use the same YAUWRITER_MCP_PORT."
+                                    "message": "Open LeekWriter, enable MCP in Settings, and check that both sides use the same LEEKWRITER_MCP_PORT."
                                 }
                             }),
                         );

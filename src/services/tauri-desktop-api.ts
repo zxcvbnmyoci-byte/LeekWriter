@@ -1,4 +1,4 @@
-import type { YauWriterAPI } from '../shared/desktop-api'
+import type { LeekWriterAPI } from '../shared/desktop-api'
 import {
   assertAllowedEventChannel,
   assertAllowedInvokeChannel,
@@ -32,12 +32,12 @@ declare global {
 }
 
 /**
- * Tauri 2 桌面桥接层：在 Tauri 运行时自动挂载与 Electron preload 完全一致的 window.yauWriterAPI，
+ * Tauri 2 桌面桥接层：在 Tauri 运行时自动挂载与 Electron preload 完全一致的 window.leekWriterAPI，
  * 让全部 React 页面、Store 与 IPC 客户端零修改运行在 Rust 后端上。
  */
 export function installTauriDesktopApi(): void {
   if (typeof window === 'undefined') return
-  if (window.yauWriterAPI) return
+  if (window.leekWriterAPI) return
   const tauri = window.__TAURI__
   if (!tauri?.core?.invoke) return
 
@@ -51,7 +51,7 @@ export function installTauriDesktopApi(): void {
     document.documentElement.style.zoom = String(safe)
   }
 
-  const api: YauWriterAPI = {
+  const api: LeekWriterAPI = {
     invoke: (channel: string, ...args: unknown[]) => {
       assertAllowedInvokeChannel(channel)
       return core.invoke('ipc_dispatch', { channel, args })
@@ -93,5 +93,5 @@ export function installTauriDesktopApi(): void {
     getZoomLevel: () => currentZoomLevel,
   }
 
-  window.yauWriterAPI = api
+  window.leekWriterAPI = api
 }

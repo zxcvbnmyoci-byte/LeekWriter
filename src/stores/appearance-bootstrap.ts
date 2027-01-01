@@ -38,7 +38,19 @@ function readOrMigrate(storage: Pick<Storage, 'getItem'>, systemTheme: () => Col
   if (stored !== null) return { profile: parseAppearanceProfile(stored), stored }
   const previous = storage.getItem(PREVIOUS_APPEARANCE_STORAGE_KEY)
   if (previous !== null) return { profile: migratePreviousAppearance(previous), stored: null }
-  return { profile: migrateLegacyAppearance(storage.getItem(LEGACY_THEME_STORAGE_KEY), systemTheme()), stored: null }
+  const theme = storage.getItem(LEGACY_THEME_STORAGE_KEY)
+  if (theme !== null) return { profile: migrateLegacyAppearance(theme, systemTheme()), stored: null }
+  // Only import from pre-rename installations when no current preferences exist.
+  try {
+    const oldProfile = storage.getItem('yauwriter-appearance-v3')
+    if (oldProfile !== null) return { profile: parseAppearanceProfile(oldProfile), stored: null }
+    const oldPrevious = storage.getItem('yauwriter-appearance')
+    if (oldPrevious !== null) return { profile: migratePreviousAppearance(oldPrevious), stored: null }
+    return { profile: migrateLegacyAppearance(storage.getItem('yauwriter-theme'), systemTheme()), stored: null }
+  } catch (error) {
+    if (!(error instanceof AppearanceProfileError)) throw error
+    return { profile: { ...INITIAL_APPEARANCE }, stored: null }
+  }
 }
 
 /** One writer per renderer. Importing the module performs no storage read or write. */

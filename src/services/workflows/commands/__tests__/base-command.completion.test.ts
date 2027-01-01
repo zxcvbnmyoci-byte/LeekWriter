@@ -110,7 +110,7 @@ describe('BaseWorkflowCommand completion boundary', () => {
 
   it('refuses a production run without a main-process selection before any IPC', async () => {
     const invoke = vi.fn(async () => { throw new Error('IPC must not be reached') })
-    vi.stubGlobal('window', { yauWriterAPI: { invoke, on: () => () => {} } })
+    vi.stubGlobal('window', { leekWriterAPI: { invoke, on: () => () => {} } })
 
     await expect(new CompletionProbeCommand().execute({
       step: { kind: 'single' },

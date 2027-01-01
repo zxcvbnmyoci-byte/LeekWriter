@@ -8,7 +8,7 @@ it('fixture chooser uses the production IPC and restores the native dialog after
   const app = { evaluate: (callback, argument) => callback({ dialog }, argument) }
   const calls = []
   const previousWindow = globalThis.window
-  globalThis.window = { yauWriterAPI: { invoke: async (channel, purpose) => {
+  globalThis.window = { leekWriterAPI: { invoke: async (channel, purpose) => {
     calls.push([channel, purpose, await dialog.showOpenDialog()])
     return { grantId: 'issued-by-chooser', displayName: 'projects' }
   } } }
@@ -17,7 +17,7 @@ it('fixture chooser uses the production IPC and restores the native dialog after
     assert.equal((await chooseProjectDirectoryGrant(app, page, 'C:\\projects')).grantId, 'issued-by-chooser')
     assert.deepEqual(calls, [['dialog:select-folder', 'project-create', { canceled: false, filePaths: ['C:\\projects'] }]])
     assert.equal(dialog.showOpenDialog, original)
-    globalThis.window.yauWriterAPI.invoke = async () => { throw new Error('chooser failed') }
+    globalThis.window.leekWriterAPI.invoke = async () => { throw new Error('chooser failed') }
     await assert.rejects(chooseProjectDirectoryGrant(app, page, 'C:\\projects'), /chooser failed/)
     assert.equal(dialog.showOpenDialog, original)
   } finally {

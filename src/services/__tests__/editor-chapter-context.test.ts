@@ -16,7 +16,7 @@ function bridge(handlers: Record<string, (...args: unknown[]) => unknown>) {
     if (!handler) throw new Error(`unexpected ${channel}`)
     return handler(...args)
   })
-  vi.stubGlobal('window', { yauWriterAPI: { invoke, on: () => () => {} } })
+  vi.stubGlobal('window', { leekWriterAPI: { invoke, on: () => () => {} } })
   return invoke
 }
 const reads = {

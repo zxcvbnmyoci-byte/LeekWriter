@@ -31,7 +31,7 @@ function runChecker(root: string, args: string[] = []): { status: number; output
 
 describe('i18n coverage boundary scanner', () => {
   it('rejects a Prompt variable description rendered without localization', () => {
-    const root = mkdtempSync(join(tmpdir(), 'yauwriter-i18n-prompt-variable-'))
+    const root = mkdtempSync(join(tmpdir(), 'leekwriter-i18n-prompt-variable-'))
     try {
       writeFixture(root, 'src/components/settings/PromptSettings.tsx', `
         export function PromptVariable({ desc }: { desc: string }) {
@@ -50,7 +50,7 @@ describe('i18n coverage boundary scanner', () => {
   })
 
   it('rejects raw renderer alerts and raw main-process return errors in real UI routes', () => {
-    const root = mkdtempSync(join(tmpdir(), 'yauwriter-i18n-boundary-'))
+    const root = mkdtempSync(join(tmpdir(), 'leekwriter-i18n-boundary-'))
     try {
       writeFixture(root, 'src/stores/project-store.ts', `
         import { alertError } from '../components/ui/AlertDialog'
@@ -81,7 +81,7 @@ describe('i18n coverage boundary scanner', () => {
   })
 
   it('ignores Han text under renderer __tests__ while checking sibling production files', () => {
-    const root = mkdtempSync(join(tmpdir(), 'yauwriter-i18n-renderer-tests-'))
+    const root = mkdtempSync(join(tmpdir(), 'leekwriter-i18n-renderer-tests-'))
     try {
       writeFixture(root, 'src/components/layout/v2/__tests__/layout.browser.tsx', `
         export function LayoutFixture() {
@@ -107,7 +107,7 @@ describe('i18n coverage boundary scanner', () => {
   })
 
   it('rejects English copy that writes a count with a fixed plural noun, and accepts the plural helper', () => {
-    const root = mkdtempSync(join(tmpdir(), 'yauwriter-i18n-plural-'))
+    const root = mkdtempSync(join(tmpdir(), 'leekwriter-i18n-plural-'))
     try {
       writeFixture(root, 'src/components/stage/Counts.tsx', `
         const text = (zh: string, en: string) => zh || en
@@ -132,7 +132,7 @@ describe('i18n coverage boundary scanner', () => {
   })
 
   it('scans the English argument of three-argument translators, counts followed by modifiers, and points irregular plurals at the explicit form', () => {
-    const root = mkdtempSync(join(tmpdir(), 'yauwriter-i18n-plural-gaps-'))
+    const root = mkdtempSync(join(tmpdir(), 'leekwriter-i18n-plural-gaps-'))
     try {
       writeFixture(root, 'src/components/stage/Gaps.tsx', `
         const text = (zh: string, en: string) => zh || en
@@ -165,7 +165,7 @@ describe('i18n coverage boundary scanner', () => {
   })
 
   it('rejects these or those before a count and have or are right after it', () => {
-    const root = mkdtempSync(join(tmpdir(), 'yauwriter-i18n-plural-agreement-'))
+    const root = mkdtempSync(join(tmpdir(), 'leekwriter-i18n-plural-agreement-'))
     try {
       writeFixture(root, 'src/components/stage/Agreement.tsx', `
         const text = (zh: string, en: string) => zh || en
@@ -191,7 +191,7 @@ describe('i18n coverage boundary scanner', () => {
   })
 
   it('checks have or are after a pluralEn subject, the English fallback of projectError and artifactError, and candidates; points verbs at pluralEn too', () => {
-    const root = mkdtempSync(join(tmpdir(), 'yauwriter-i18n-plural-subjects-'))
+    const root = mkdtempSync(join(tmpdir(), 'leekwriter-i18n-plural-subjects-'))
     try {
       writeFixture(root, 'src/components/stage/Subjects.tsx', `
         const text = (zh: string, en: string) => zh || en
@@ -224,7 +224,7 @@ describe('i18n coverage boundary scanner', () => {
   })
 
   it('reads checks and changes after an interpolation as counted nouns, verb uses included', () => {
-    const root = mkdtempSync(join(tmpdir(), 'yauwriter-i18n-plural-verbs-'))
+    const root = mkdtempSync(join(tmpdir(), 'leekwriter-i18n-plural-verbs-'))
     try {
       writeFixture(root, 'src/components/stage/Verbs.tsx', `
         const text = (zh: string, en: string) => zh || en
@@ -260,7 +260,7 @@ describe('i18n coverage boundary scanner', () => {
   })
 
   it('exempts a compound subject only within the clause before the count', () => {
-    const root = mkdtempSync(join(tmpdir(), 'yauwriter-i18n-plural-clause-'))
+    const root = mkdtempSync(join(tmpdir(), 'leekwriter-i18n-plural-clause-'))
     try {
       writeFixture(root, 'src/components/stage/Clause.tsx', `
         const text = (zh: string, en: string) => zh || en
@@ -292,7 +292,7 @@ describe('i18n coverage boundary scanner', () => {
   })
 
   it('accepts a plural noun after the end of a number range, which is never one', () => {
-    const root = mkdtempSync(join(tmpdir(), 'yauwriter-i18n-plural-range-'))
+    const root = mkdtempSync(join(tmpdir(), 'leekwriter-i18n-plural-range-'))
     try {
       writeFixture(root, 'src/components/stage/Range.tsx', `
         const text = (zh: string, en: string) => zh || en
@@ -308,7 +308,7 @@ describe('i18n coverage boundary scanner', () => {
   })
 
   it('checks {name} placeholders filled from the params argument like template interpolations', () => {
-    const root = mkdtempSync(join(tmpdir(), 'yauwriter-i18n-plural-placeholder-'))
+    const root = mkdtempSync(join(tmpdir(), 'leekwriter-i18n-plural-placeholder-'))
     try {
       writeFixture(root, 'src/components/stage/Placeholders.tsx', `
         const text = (zh: string, en: string, params?: Record<string, unknown>) => zh || en || params
@@ -340,7 +340,7 @@ describe('i18n coverage boundary scanner', () => {
   })
 
   it('checks visible copy in review-checklist.ts like the review report it was moved out of', () => {
-    const root = mkdtempSync(join(tmpdir(), 'yauwriter-i18n-review-checklist-'))
+    const root = mkdtempSync(join(tmpdir(), 'leekwriter-i18n-review-checklist-'))
     try {
       writeFixture(root, 'src/components/editor/review-checklist.ts', `
         const text = (zh: string, en: string) => zh || en
@@ -361,7 +361,7 @@ describe('i18n coverage boundary scanner', () => {
   })
 
   it('rejects workflow command errors that reach the failure panel unlocalized, as raw codes, or as forwarded main-process text (#408)', () => {
-    const root = mkdtempSync(join(tmpdir(), 'yauwriter-i18n-command-errors-'))
+    const root = mkdtempSync(join(tmpdir(), 'leekwriter-i18n-command-errors-'))
     try {
       writeFixture(root, 'src/services/workflows/commands/legacy-character-roster-repair.command.ts', `
         const text = (zh: string, en: string) => zh || en
@@ -391,7 +391,7 @@ describe('i18n coverage boundary scanner', () => {
   })
 
   it('rejects Chinese-only and forwarded errors in every workflow command file, while stable error codes stay to the error-code registry (#466)', () => {
-    const root = mkdtempSync(join(tmpdir(), 'yauwriter-i18n-all-command-errors-'))
+    const root = mkdtempSync(join(tmpdir(), 'leekwriter-i18n-all-command-errors-'))
     try {
       writeFixture(root, 'src/services/workflows/commands/generate-draft.command.ts', `
         declare const context: { uiLocale: 'zh-CN' | 'en-US' }
@@ -424,7 +424,7 @@ describe('i18n coverage boundary scanner', () => {
   })
 
   it('rejects Chinese-only errors thrown anywhere under the workflows directory, translated or not (#471)', () => {
-    const root = mkdtempSync(join(tmpdir(), 'yauwriter-i18n-workflow-errors-'))
+    const root = mkdtempSync(join(tmpdir(), 'leekwriter-i18n-workflow-errors-'))
     try {
       writeFixture(root, 'src/services/workflows/directory-workflow.ts', `
         declare function localeText(locale: string, zh: string, en: string): string
@@ -458,7 +458,7 @@ describe('i18n coverage boundary scanner', () => {
   })
 
   it('rejects English-only errors thrown under the workflows directory, except codes and exemptions, including import-workflow.ts (#474, #484)', () => {
-    const root = mkdtempSync(join(tmpdir(), 'yauwriter-i18n-workflow-english-'))
+    const root = mkdtempSync(join(tmpdir(), 'leekwriter-i18n-workflow-english-'))
     try {
       writeFixture(root, 'src/services/workflows/import-run-orchestrator.ts', `
         declare function localize(locale: string, zh: string, en: string): string
@@ -501,7 +501,7 @@ describe('i18n coverage boundary scanner', () => {
   })
 
   it('rejects Chinese-only errors thrown in renderer files outside the workflows directory unless a reasoned exemption sits beside them (#474)', () => {
-    const root = mkdtempSync(join(tmpdir(), 'yauwriter-i18n-renderer-errors-'))
+    const root = mkdtempSync(join(tmpdir(), 'leekwriter-i18n-renderer-errors-'))
     try {
       writeFixture(root, 'src/components/stage/use-thing.ts', `
         declare function text(zh: string, en: string): string
@@ -550,7 +550,7 @@ describe('i18n coverage boundary scanner', () => {
   })
 
   it('rejects main-process errors handed to a display unchanged, and accepts them after displayedErrorMessage, with no pending files (#474, #484)', () => {
-    const root = mkdtempSync(join(tmpdir(), 'yauwriter-i18n-raw-error-display-'))
+    const root = mkdtempSync(join(tmpdir(), 'leekwriter-i18n-raw-error-display-'))
     try {
       writeFixture(root, 'src/components/stage/use-delete.ts', `
         declare const toast: { error(message: string): void }
@@ -614,7 +614,7 @@ describe('i18n coverage boundary scanner', () => {
   })
 
   it('permits localized boundary copy while ignoring prompts, parsers, and internal logs', () => {
-    const root = mkdtempSync(join(tmpdir(), 'yauwriter-i18n-policy-'))
+    const root = mkdtempSync(join(tmpdir(), 'leekwriter-i18n-policy-'))
     try {
       writeFixture(root, 'src/stores/project-store.ts', `
         import { alertError } from '../components/ui/AlertDialog'
@@ -671,7 +671,7 @@ describe('main-process Chinese-only error ratchet (#474)', () => {
     JSON.parse(readFileSync(join(root, baselinePath), 'utf8')).files as Record<string, Record<string, number>>
 
   function withRoot(run: (root: string) => void) {
-    const root = mkdtempSync(join(tmpdir(), 'yauwriter-i18n-main-'))
+    const root = mkdtempSync(join(tmpdir(), 'leekwriter-i18n-main-'))
     try {
       run(root)
     } finally {
@@ -772,7 +772,7 @@ describe('main-process Chinese-only error ratchet (#474)', () => {
 
 describe('Japanese copy coverage report (#722)', () => {
   function withFixture(files: Record<string, string>, run: (root: string) => void) {
-    const root = mkdtempSync(join(tmpdir(), 'yauwriter-i18n-ja-'))
+    const root = mkdtempSync(join(tmpdir(), 'leekwriter-i18n-ja-'))
     try {
       for (const [relativePath, content] of Object.entries(files)) writeFixture(root, relativePath, content)
       run(root)

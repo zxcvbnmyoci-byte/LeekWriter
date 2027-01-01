@@ -51,7 +51,7 @@ beforeEach(async () => {
     if (channel === 'fs:check-exists') return false
     throw new Error(`测试未配置桌面调用：${channel}`)
   })
-  Object.assign(window, { yauWriterAPI: { invoke, on: () => () => {}, once: vi.fn(), send: vi.fn() } })
+  Object.assign(window, { leekWriterAPI: { invoke, on: () => () => {}, once: vi.fn(), send: vi.fn() } })
   host = document.createElement('div'); document.body.append(host); root = createRoot(host)
   pending = useWorkflowStore.getState().startWorkflow({ type: 'architecture_generation', title: '角色', projectPath: session.projectPath, projectSession: session, steps: [
     { name: '生成角色', description: '', executor: async (_step, context) => { context.data.characterProposalBatch = structuredClone(batch); return '' } },

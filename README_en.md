@@ -34,14 +34,16 @@ For the same budget, an Agent subscription typically delivers **10x+ more usable
 ## Highlights
 
 - **Native MCP + Agent collaboration**: Built-in pure Rust `--mcp-stdio` bridge (no Node.js required). Before each chapter, your Agent reads setup, outline, previous chapters, cast, and open foreshadowing—then updates changes after finalization to eliminate context drift and broken canon.
-- **Structured yet flexible workflow**: Outline & Blueprint (setup, outline, characters, foreshadowing, plot tree, knowledge base) → Chapter Blueprints (final + 1–4 candidates) → Manuscript (final + 1–4 drafts + side-by-side compare). Leave any planning section blank to start writing immediately, or tell your Agent to enable **Wish Mode** to draft end-to-end.
+- **Structured yet flexible workflow**: Outline & Blueprint (setup, outline, characters, foreshadowing, plot tree, knowledge base) → Chapter Blueprints (final + 1–6 candidates) → Manuscript (final + 1–6 drafts + side-by-side compare). Leave any planning section blank to start writing immediately, or tell your Agent to enable **Wish Mode** to draft end-to-end.
 - **Pure Rust + Tauri 2 performance**: Lightweight, fast startup, local SQLite storage, automatic 100-chapter collapsible volumes, in-editor Codex hover cards, and cross-chapter regex search & replace (including whole-book character rename).
 - **Writer-first & local-first**: Eye-care themes, right-side toolbox (Notes / Format / Assist / Check / Stats), single-file TXT / Markdown import & export, Nutstore WebDAV sync, and local project backups.
 
 ## Downloads & signing disclosure
 
-- **macOS (Apple Silicon)**: Download `LeekWriter-mac-arm64-1.9.2.dmg` from [Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) (pure Rust + Tauri 2 build, ad-hoc signed, with no Developer ID signature and not notarized).
-- **Windows x64**: Download the installer `LeekWriter_1.9.2_x64-setup.exe` or portable build `LeekWriter_1.9.2_x64-portable.exe` from [Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) (not code-signed; choose "Run anyway" if Windows SmartScreen prompts).
+The 1.11.1 Mac image is `LeekWriter-mac-arm64-1.11.1.dmg`. Back up books before upgrading. Version 1.9.2 cannot open books upgraded to six slots. Check Releases for available builds.
+
+- **macOS (Apple Silicon)**: When published, download `LeekWriter-mac-arm64-1.11.1.dmg` from [Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) (pure Rust + Tauri 2 build, ad-hoc signed, with no Developer ID signature and not notarized).
+- **Windows x64**: When published, download the installer `LeekWriter_1.11.1_x64-setup.exe` or portable build `LeekWriter_1.11.1_x64-portable.exe` from [Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) (not code-signed; choose "Run anyway" if Windows SmartScreen prompts).
 
 ## Connect an Agent (MCP)
 

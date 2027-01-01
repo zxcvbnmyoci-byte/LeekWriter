@@ -4,7 +4,7 @@ import type { NoteCategory } from '../stores/writer-assistant-store'
 type Draft = { category: NoteCategory; title: string; content: string }
 const blank: Draft = { category: 'idea', title: '', content: '' }
 const useDraftCache = create<Record<string, Draft>>(() => ({}))
-const keyFor = (id: string) => 'yauwriter.note-draft.v1.' + id
+const keyFor = (id: string) => 'leekwriter.note-draft.v1.' + id
 
 export function readNoteDraft(id: string): Draft {
   if (useDraftCache.getState()[keyFor(id)]) return useDraftCache.getState()[keyFor(id)]

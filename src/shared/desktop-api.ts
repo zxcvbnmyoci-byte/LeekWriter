@@ -1,5 +1,5 @@
 /** The single desktop bridge exposed by the Tauri desktop runtime. Project authorization stays in Rust backend. */
-export interface YauWriterAPI {
+export interface LeekWriterAPI {
   invoke: (channel: string, ...args: unknown[]) => Promise<unknown>
   on: (channel: string, callback: (...args: unknown[]) => void) => () => void
   once: (channel: string, callback: (...args: unknown[]) => void) => void
@@ -11,6 +11,6 @@ export interface YauWriterAPI {
 
 declare global {
   interface Window {
-    yauWriterAPI?: YauWriterAPI
+    leekWriterAPI?: LeekWriterAPI
   }
 }

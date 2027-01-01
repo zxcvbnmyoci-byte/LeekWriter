@@ -235,7 +235,7 @@ export default function GlobalSearchReplaceDialog() {
         if (!next) setConfirmingReplace(false)
       }}
       title={text('全文查找与跨章批量替换', 'Global Search & Batch Replace')}
-      description={text('跨章节、大纲细纲、草稿 1–4 与角色名单实时检索，支持正则表达式与一键全书改名。', 'Search across chapters, outlines, blueprints, draft slots 1–4, and character profiles with regex and batch rename.')}
+      description={text('跨章节、大纲细纲、草稿 1–6 与角色名单实时检索，支持正则表达式与一键全书改名。', 'Search across chapters, outlines, blueprints, draft slots 1–6, and character profiles with regex and batch rename.')}
       keepOnOutsideClick={confirmingReplace}
       footer={
         <div className="wa-gsearch-footer">
@@ -365,7 +365,7 @@ export default function GlobalSearchReplaceDialog() {
           </label>
           <label className="wa-gsearch-check">
             <input type="checkbox" checked={scope.draftVariants} onChange={e => updateScope('draftVariants', e.target.checked)} />
-            <span>{text('草稿 1–4 候选', 'Draft slots 1–4')}</span>
+            <span>{text('草稿 1–6 候选', 'Draft slots 1–6')}</span>
           </label>
           <label className="wa-gsearch-check">
             <input type="checkbox" checked={scope.characters} onChange={e => updateScope('characters', e.target.checked)} />

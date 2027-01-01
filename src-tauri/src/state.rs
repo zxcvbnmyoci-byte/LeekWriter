@@ -81,6 +81,7 @@ pub struct RecentProject {
 pub enum FinalizationAccess {
     #[default]
     None,
+    DraftsOnly,
     New,
     Replace,
 }
@@ -267,7 +268,7 @@ impl AppState {
                 .unwrap_or_default();
 
         let mcp_enabled = config
-            .get("yauwriterMcpEnabled")
+            .get("leekwriterMcpEnabled")
             .and_then(|v| v.as_bool())
             .unwrap_or(false);
 
@@ -334,7 +335,7 @@ pub fn default_global_config() -> Value {
         "defaultRerankModelId": null,
         "autoOpenNextChapterAfterFinalize": false,
         "backgroundStageNotifications": true,
-        "yauwriterMcpEnabled": false,
+        "leekwriterMcpEnabled": false,
         "editorFontSize": 18,
         "editorFontFamily": "serif",
         "autoSaveInterval": 30000
@@ -342,7 +343,7 @@ pub fn default_global_config() -> Value {
 }
 
 pub fn resolve_app_data_dir() -> PathBuf {
-    if let Ok(custom) = std::env::var("YAUWRITER_APP_DATA_HOME") {
+    if let Ok(custom) = std::env::var("LEEKWRITER_APP_DATA_HOME") {
         if !custom.trim().is_empty() {
             return PathBuf::from(custom);
         }
@@ -353,10 +354,10 @@ pub fn resolve_app_data_dir() -> PathBuf {
     std::env::temp_dir().join("LeekWriter")
 }
 
-/// 首次从 Electron 版（ADR-0022: appData/yauwriter-data 或 appData/yauwriter）迁移到 Tauri 时，
+/// 首次从 Electron 版迁移到 Tauri 时，
 /// 以只读方式把基础配置文件复制到 Tauri 数据目录，避免老用户升级后书房与配置归零。
 pub fn migrate_legacy_electron_app_data(target_dir: &Path) {
-    if std::env::var("YAUWRITER_APP_DATA_HOME")
+    if std::env::var("LEEKWRITER_APP_DATA_HOME")
         .map(|v| !v.trim().is_empty())
         .unwrap_or(false)
     {
@@ -369,7 +370,10 @@ pub fn migrate_legacy_electron_app_data(target_dir: &Path) {
         return;
     };
     let app_data_root = base_dirs.data_dir();
+    // Read-only import paths. Released Electron builds used the old directory names.
     let candidates = [
+        app_data_root.join("leekwriter-data"),
+        app_data_root.join("leekwriter"),
         app_data_root.join("yauwriter-data"),
         app_data_root.join("yauwriter"),
     ];

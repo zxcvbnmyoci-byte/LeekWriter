@@ -12,7 +12,7 @@ import {
 import { Button } from '../components/ui/Button'
 
 const meta = {
-  title: 'YauWriter UI/Dialog',
+  title: 'LeekWriter UI/Dialog',
   component: Dialog,
   tags: ['autodocs'],
   parameters: {

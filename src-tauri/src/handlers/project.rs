@@ -14,7 +14,7 @@ use crate::state::{
     RecentProject,
 };
 
-fn sanitize_project_name(raw: &str) -> Result<String, String> {
+pub(crate) fn sanitize_project_name(raw: &str) -> Result<String, String> {
     if raw.chars().any(|c| c.is_control()) {
         return Err("PROJECT_NAME_INVALID".to_string());
     }
@@ -25,6 +25,29 @@ fn sanitize_project_name(raw: &str) -> Result<String, String> {
         return Err("PROJECT_NAME_INVALID".to_string());
     }
     Ok(cleaned)
+}
+
+pub(crate) fn create_book(parent: &Path, name: &str, cfg: &Value) -> Result<(PathBuf, String, Connection), String> {
+    let name = sanitize_project_name(name)?;
+    let path = parent.join(format!("{name}.leek"));
+    File::create_new(&path).map_err(|e| match e.kind() {
+        std::io::ErrorKind::AlreadyExists => "PROJECT_DIRECTORY_EXISTS",
+        std::io::ErrorKind::PermissionDenied => "PROJECT_CREATE_ACCESS_DENIED",
+        _ => "PROJECT_CREATE_FAILED",
+    })?;
+    let created = (|| -> Result<_, String> {
+        let conn = open_or_init_project_db(&path)?;
+        let id = crate::state::ensure_project_id(&path)?;
+        crate::handlers::db_core::update_project_core_from_json(&conn, &json!({
+            "projectName": name, "writingLanguage": cfg["writingLanguage"],
+            "genre": cfg["genre"], "targetAudience": cfg["targetAudience"]
+        }))?;
+        Ok((path.clone(), id, conn))
+    })();
+    if created.is_err() {
+        let _ = fs::remove_file(&path);
+    }
+    created
 }
 
 fn open_readonly_backup_source(source_db: &Path) -> Result<Connection, String> {
@@ -307,7 +330,7 @@ pub fn build_overview(
     out
 }
 
-pub(super) fn upsert_recent(
+pub(crate) fn upsert_recent(
     inner: &mut crate::state::AppInner,
     name: String,
     path: &Path,
@@ -453,29 +476,9 @@ pub fn handle(
             let Some(parent_dir) = parent_path else {
                 return failure("PROJECT_PARENT_GRANT_MISSING");
             };
-            let project_dir = parent_dir.join(format!("{project_name}.leek"));
-            if let Err(e) = File::create_new(&project_dir) {
-                return failure(match e.kind() {
-                    std::io::ErrorKind::AlreadyExists => "PROJECT_DIRECTORY_EXISTS",
-                    std::io::ErrorKind::PermissionDenied => "PROJECT_CREATE_ACCESS_DENIED",
-                    _ => "PROJECT_CREATE_FAILED",
-                });
-            }
-            let created = (|| -> Result<String, String> {
-                let conn = open_or_init_project_db(&project_dir)?;
-                let id = crate::state::ensure_project_id(&project_dir)?;
-                crate::handlers::db_core::update_project_core_from_json(
-                    &conn,
-                    &json!({
-                        "projectName": project_name, "writingLanguage": cfg["writingLanguage"],
-                        "genre": cfg["genre"], "targetAudience": cfg["targetAudience"]
-                    }),
-                )?;
-                Ok(id)
-            })();
-            let Ok(project_id) = created else {
-                let _ = fs::remove_file(&project_dir);
-                return failure("PROJECT_CREATE_FAILED");
+            let (project_dir, project_id, _db) = match create_book(&parent_dir, &project_name, &cfg) {
+                Ok(book) => book,
+                Err(code) => return failure(&code),
             };
             let mut inner = state.inner.lock().map_err(|e| e.to_string())?;
             upsert_recent(&mut inner, project_name, &project_dir, project_id.clone());
@@ -538,7 +541,7 @@ pub fn handle(
                     .recent_projects
                     .iter()
                     .find(|r| same_project_path(&root_dir, &r.path));
-                let smoke = std::env::var("YAUWRITER_SMOKE_OPEN_PROJECT").ok();
+                let smoke = std::env::var("LEEKWRITER_SMOKE_OPEN_PROJECT").ok();
                 if recent.is_none()
                     && !active.as_ref().is_some_and(|p| same_project_path(p, &path))
                     && !smoke

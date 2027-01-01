@@ -18,7 +18,7 @@ afterEach(() => {
 
 it('#571 导入知识库因磁盘不支持失败：登记码原样记进步骤，界面再按当时的语言说明', async () => {
   const invoke = vi.fn(async () => ({ success: false, error: 'KNOWLEDGE_BASE_VOLUME_UNSUPPORTED' }))
-  vi.stubGlobal('window', { yauWriterAPI: { invoke } })
+  vi.stubGlobal('window', { leekWriterAPI: { invoke } })
   const [kbImport] = buildFinalizePostProcessSteps({ path: PROJECT_PATH }, 1, '雾钟', '正文', generation, 42)
 
   await expect(kbImport!.executor({ log: vi.fn(), setProgress: vi.fn(), appendText: vi.fn() }, context()))

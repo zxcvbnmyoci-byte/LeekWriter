@@ -100,7 +100,7 @@ export class AgentHostFixture {
   }
 
   install() {
-    vi.stubGlobal('window', { yauWriterAPI: { invoke: this.invoke, on: vi.fn(), once: vi.fn(), send: vi.fn() } })
+    vi.stubGlobal('window', { leekWriterAPI: { invoke: this.invoke, on: vi.fn(), once: vi.fn(), send: vi.fn() } })
     return this
   }
 }

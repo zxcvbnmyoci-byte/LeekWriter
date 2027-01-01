@@ -83,7 +83,7 @@ afterEach(async () => {
   document.documentElement.classList.remove('dark')
   useLocaleStore.setState(originalLocaleState)
   setActiveProjectSessionContext(null)
-  delete window.yauWriterAPI
+  delete window.leekWriterAPI
   vi.restoreAllMocks()
 })
 
@@ -290,7 +290,7 @@ describe('RelationshipGraph readable theme text', () => {
         ? { success: true, avatars: [] }
         : { success: false }
     })
-    window.yauWriterAPI = { invoke } as unknown as typeof window.yauWriterAPI
+    window.leekWriterAPI = { invoke } as unknown as typeof window.leekWriterAPI
     setActiveProjectSessionContext({ projectId: 'large-graph', leaseId: 'lease', projectPath: 'C:\\large' })
     const onOpenCharacter = vi.fn()
     const characters = Array.from({ length: 1000 }, (_, index) => ({

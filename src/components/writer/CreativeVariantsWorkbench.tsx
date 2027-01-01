@@ -1,7 +1,9 @@
+import { useFinalizeTarget } from './quick-finalize'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { BadgeCheck, Check, Copy, Save } from 'lucide-react'
 import {
   CREATIVE_VARIANT_SLOTS,
+  readSlotContents,
   variantKindLabel,
   variantSlotLabel,
   type CreativeVariantFinalization,
@@ -24,19 +26,19 @@ interface CreativeVariantsWorkbenchProps {
   scopeKey: string
   scopeLabel?: string
   projectKey: string
-  /** 若 4 个槽位初始全空，则自动用当前已有内容填充槽位 1，避免作者打开已有书看到空白。 */
+  /** 若 6 个槽位初始全空，则自动用当前已有内容填充槽位 1，避免作者打开已有书看到空白。 */
   initialSeedContent?: string
   placeholder?: string
   rows?: number
   onFinalized?: (content: string, sourceSlot: CreativeVariantSlot | null) => void | Promise<void>
 }
 
-const EMPTY_CONTENTS: Record<CreativeVariantSlot, string> = { 1: '', 2: '', 3: '', 4: '' }
+const EMPTY_CONTENTS: Record<CreativeVariantSlot, string> = { 1: '', 2: '', 3: '', 4: '', 5: '', 6: '' }
 
 /**
- * 大纲 / 细纲 定稿 + 四稿并行工坊：
+ * 大纲 / 细纲 定稿 + 六稿并行工坊：
  * - 最左侧提供「大纲定稿 / 细纲定稿」按钮，可直接查看、编辑并保存定稿
- * - 右侧提供 1 / 2 / 3 / 4 四份独立候选版本
+ * - 右侧提供 1 至 6 六份独立候选版本
  * - 任一版本确定后可一键「设为大纲定稿 / 设为细纲定稿」
  */
 export default function CreativeVariantsWorkbench(props: CreativeVariantsWorkbenchProps) {
@@ -102,12 +104,7 @@ function CreativeVariantsWorkbenchInner({
     }
     void loadCreativeVariants(session, kind, scopeKey).then(async group => {
       if (!active || !isProjectSessionCurrent(session)) return
-      const next: Record<CreativeVariantSlot, string> = {
-        1: group.slots[1].content,
-        2: group.slots[2].content,
-        3: group.slots[3].content,
-        4: group.slots[4].content,
-      }
+      const next = readSlotContents(group)
       const allEmpty = CREATIVE_VARIANT_SLOTS.every(slot => !next[slot].trim())
       const seed = seedRef.current.trim()
       if (allEmpty && seed) {
@@ -120,6 +117,7 @@ function CreativeVariantsWorkbenchInner({
       }
       if (!active || !isProjectSessionCurrent(session)) return
       setContents(next)
+      setActiveSlot(CREATIVE_VARIANT_SLOTS.find(slot => next[slot].trim()) ?? 1)
       setFinalization(group.finalization)
       setFinalDraft(group.finalization?.content ?? '')
       setFinalDirty(false)
@@ -138,7 +136,7 @@ function CreativeVariantsWorkbenchInner({
     }
   }, [kind, scopeKey, projectKey, getSession, zhKind])
 
-  // 外部 Agent 通过 MCP 写入大纲/细纲 1-4 时自动刷新未编辑中的槽位
+  // 外部 Agent 通过 MCP 写入大纲/细纲 1-6 时自动刷新未编辑中的槽位
   useEffect(() => {
     const sync = (projectSession: Parameters<typeof isProjectSessionCurrent>[0]) => {
       if (!isProjectSessionCurrent(projectSession) || !isProjectSessionPath(projectSession, projectKey)) return
@@ -148,7 +146,7 @@ function CreativeVariantsWorkbenchInner({
           const next = { ...prev }
           for (const slot of CREATIVE_VARIANT_SLOTS) {
             if (!dirtySlotsRef.current.has(slot)) {
-              next[slot] = group.slots[slot].content
+              next[slot] = group.slots[slot]?.content ?? ''
             }
           }
           return next
@@ -243,21 +241,24 @@ function CreativeVariantsWorkbenchInner({
     setViewingFinal(false)
   }
 
-  const handleFinalize = async () => {
+  const handleFinalize = async (requested?: CreativeVariantSlot) => {
+    const fromFinal = requested === undefined && viewingFinal
+    const chosen = requested ?? activeSlot
+    if (finalizing || loading || (requested && finalDirty)) return
     const session = getSession()
     if (!session) return
-    const targetText = viewingFinal ? finalDraftRef.current : contentsRef.current[activeSlot]
-    const sourceSlot = viewingFinal ? (finalization?.sourceSlot ?? null) : activeSlot
+    const targetText = fromFinal ? finalDraftRef.current : contentsRef.current[chosen]
+    const sourceSlot = fromFinal ? (finalization?.sourceSlot ?? null) : chosen
     if (!targetText.trim()) {
-      toast.info(viewingFinal
-        ? text(`当前${zhKind}定稿为空，请先写入内容或从 ${zhKind}1–4 载入后再定稿`, `Final ${enKind} is empty; write content or load from ${enKind} 1–4 first`)
-        : text(`当前${zhKind}${activeSlot}为空，请先写入内容后再定稿`, `${enKind} ${activeSlot} is empty; write content before finalizing`))
+      toast.info(fromFinal
+        ? text(`当前${zhKind}定稿为空，请先写入内容或从 ${zhKind}1–6 载入后再定稿`, `Final ${enKind} is empty; write content or load from ${enKind} 1–6 first`)
+        : text(`当前${zhKind}${chosen}为空，请先写入内容后再定稿`, `${enKind} ${chosen} is empty; write content before finalizing`))
       return
     }
     setFinalizing(true)
     try {
-      if (!viewingFinal && dirtySlots.has(activeSlot)) {
-        if (!await persistSlot(activeSlot, targetText, true)) return
+      if (!fromFinal && dirtySlots.has(chosen)) {
+        if (!await persistSlot(chosen, targetText, true)) return
       }
       if (!isProjectSessionCurrent(session)) return
       const result = await finalizeCreativeVariant(session, {
@@ -268,14 +269,18 @@ function CreativeVariantsWorkbenchInner({
         content: targetText,
       })
       if (!isProjectSessionCurrent(session)) return
+      if (requested) {
+        setActiveSlot(requested)
+        setViewingFinal(false)
+      }
       setFinalization(result)
       setFinalDraft(result.content)
       setFinalDirty(false)
       await onFinalized?.(targetText, sourceSlot)
       notifyVariantStatsChanged()
-      toast.success(viewingFinal
+      toast.success(fromFinal
         ? text(`已保存${zhKind}定稿`, `Saved Final ${enKind}`)
-        : text(`已完成${zhKind}定稿（采用${zhKind}${activeSlot}）`, `${enKind} finalized from ${enKind} ${activeSlot}`))
+        : text(`已完成${zhKind}定稿（采用${zhKind}${chosen}）`, `${enKind} finalized from ${enKind} ${chosen}`))
     } catch {
       toast.error(text(`${zhKind}定稿失败，请稍后重试`, `Could not finalize ${enKind}`))
     } finally {
@@ -283,23 +288,29 @@ function CreativeVariantsWorkbenchInner({
     }
   }
 
+  useFinalizeTarget({
+    kind, scopeKey,
+    enabled: loading || finalizing || saving || finalDirty ? [] : CREATIVE_VARIANT_SLOTS.filter(i => contents[i].trim()),
+    run: handleFinalize,
+  })
+
   const currentText = viewingFinal ? finalDraft : contents[activeSlot]
   const currentCount = countDraftUnits(currentText)
   const finalCount = countDraftUnits(finalDraft)
   const currentDirty = viewingFinal ? finalDirty : dirtySlots.has(activeSlot)
   const filledSlots = CREATIVE_VARIANT_SLOTS.filter(slot => contents[slot].trim().length > 0)
   const defaultPlaceholder = viewingFinal
-    ? text(`在此编写或修改${zhKind}定稿；也可从 ${zhKind}1–4 载入内容，完成后点右上角「保存${zhKind}定稿」…`, `Write or refine the Final ${enKind} here, or load from ${enKind} 1–4, then click Save Final…`)
+    ? text(`在此编写或修改${zhKind}定稿；也可从 ${zhKind}1–6 载入内容，完成后点右上角「保存${zhKind}定稿」…`, `Write or refine the Final ${enKind} here, or load from ${enKind} 1–6, then click Save Final…`)
     : kind === 'outline'
       ? text(`在此编写${zhKind}${activeSlot}（可存放不同走向、结构或卖点方案，确定后一键设为定稿）…`, `Write ${enKind} ${activeSlot} here to explore ideas, then set as final…`)
       : text(`在此编写${zhKind}${activeSlot}（可存放不同节奏、冲突或场景编排方案，确定后一键设为定稿）…`, `Write ${enKind} ${activeSlot} here to explore beats, then set as final…`)
 
   return (
-    <section className="wa-variants-panel" aria-label={text(`${zhKind}定稿与四稿并行`, `Final ${enKind} and 1–4 variants`)}>
+    <section className="wa-variants-panel" data-kind={kind} aria-label={text(`${zhKind}定稿与六稿并行`, `Final ${enKind} and 1–6 variants`)}>
       <div className="wa-variants-head">
         <div className="wa-variants-title-group">
           <h2 className="wa-variants-title">
-            {text(`${zhKind}定稿与 1–4 候选`, `Final ${enKind} & 1–4`)}
+            {text(`${zhKind}定稿与 1–6 候选`, `Final ${enKind} & 1–6`)}
             {scopeLabel && <span className="wa-variants-scope"> · {scopeLabel}</span>}
           </h2>
           {finalization && (
@@ -412,7 +423,7 @@ function CreativeVariantsWorkbenchInner({
               <span className="wa-card-meta">
                 {viewingFinal
                   ? text(`修改后点右上角「保存${zhKind}定稿」生效`, `Click Save Final to commit changes`)
-                  : text(`可随时切换 ${zhKind}1–4，确定后点右上角「设为${zhKind}定稿」`, `Switch ${enKind} 1–4 anytime, then click Set as Final`)}
+                  : text(`可随时切换 ${zhKind}1–6，确定后点右上角「设为${zhKind}定稿」`, `Switch ${enKind} 1–6 anytime, then click Set as Final`)}
               </span>
             )}
           </div>

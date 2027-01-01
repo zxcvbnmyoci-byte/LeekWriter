@@ -142,7 +142,7 @@ beforeEach(async () => {
     if (channel === 'fs:check-exists') return false
     return { success: true }
   })
-  Object.defineProperty(window, 'yauWriterAPI', {
+  Object.defineProperty(window, 'leekWriterAPI', {
     configurable: true,
     value: {
       invoke, on: vi.fn(() => () => {}), once: vi.fn(), send: vi.fn(),
@@ -174,7 +174,7 @@ afterEach(async () => {
   useEditorStore.getState().clearTabs()
   useProjectStore.setState({ currentProject: null })
   useWorkflowStore.setState({ activeRuns: [], history: [], globalLogs: [] })
-  Reflect.deleteProperty(window, 'yauWriterAPI')
+  Reflect.deleteProperty(window, 'leekWriterAPI')
 })
 
 describe('current-project reference import', () => {

@@ -94,7 +94,7 @@ export interface ConfigChannels {
     return: GlobalConfig
   }
   'config:set': {
-    args: [config: Partial<Omit<GlobalConfig, 'stageModelIds' | 'yauwriterMcpEnabled'>>]
+    args: [config: Partial<Omit<GlobalConfig, 'stageModelIds' | 'leekwriterMcpEnabled'>>]
     return: { success: boolean; error?: string }
   }
 }
@@ -164,10 +164,10 @@ export interface GlobalConfig {
   stageModelIds?: StageModelIds
   /** 定稿与后处理成功后，打开下一章的创作窗口（默认关闭）。 */
   autoOpenNextChapterAfterFinalize?: boolean
-  /** YauWriter在后台时，阶段结束弹系统通知（缺省为开）。 */
+  /** LeekWriter在后台时，阶段结束弹系统通知（缺省为开）。 */
   backgroundStageNotifications?: boolean
   /** 外部 Agent 的本机 MCP 访问，由 MCP 控制器持久化。 */
-  yauwriterMcpEnabled?: boolean
+  leekwriterMcpEnabled?: boolean
   editorFontSize: number
   editorFontFamily: string
   autoSaveInterval: number
@@ -1438,28 +1438,28 @@ export interface MCPChannels {
   'mcp:get-config-path': { args: []; return: string }
 }
 
-export interface YauWriterMcpState {
+export interface LeekWriterMcpState {
   enabled: boolean
   running: boolean
   error?: 'port-in-use' | 'start-failed' | 'save-failed'
 }
 
-interface YauWriterMcpChannels {
-  'yauwriter-mcp:config': { args: []; return: string }
-  'yauwriter-mcp:activity': { args: []; return: WritingActivity[] }
-  'yauwriter-mcp:lock': { args: []; return: WritingLock | null }
-  'yauwriter-mcp:ack': { args: [id: string, accepted: boolean]; return: void }
-  'yauwriter-mcp:pause': { args: [id: string]; return: boolean }
-  'yauwriter-mcp:get-state': { args: []; return: YauWriterMcpState }
-  'yauwriter-mcp:set-enabled': { args: [enabled: boolean]; return: YauWriterMcpState }
+interface LeekWriterMcpChannels {
+  'leekwriter-mcp:config': { args: []; return: string }
+  'leekwriter-mcp:activity': { args: []; return: WritingActivity[] }
+  'leekwriter-mcp:lock': { args: []; return: WritingLock | null }
+  'leekwriter-mcp:ack': { args: [id: string, accepted: boolean]; return: void }
+  'leekwriter-mcp:pause': { args: [id: string]; return: boolean }
+  'leekwriter-mcp:get-state': { args: []; return: LeekWriterMcpState }
+  'leekwriter-mcp:set-enabled': { args: [enabled: boolean]; return: LeekWriterMcpState }
 }
 
 export type WritingActivity = { at: number; book: string; action: string; chapter?: number; delta?: number; failed?: boolean }
-export type WritingLock = { id: string; path: string; name: string; preparing: boolean; finalizationAccess?: 'none' | 'new' | 'replace' }
-export type YauWriterMcpChange =
-  | { resource: 'writing'; lock: WritingLock | null }
+export type WritingLock = { id: string; path: string; name: string; preparing: boolean; finalizationAccess?: 'none' | 'draftsOnly' | 'new' | 'replace' }
+export type LeekWriterMcpChange =
+  | { resource: 'writing'; lock: WritingLock | null; created?: boolean }
   | { resource: 'activity' }
-  | { resource: 'view'; projectSession?: ProjectSessionContext; view: import('./yauwriter-mcp-views').YauWriterMcpView; chapterNumber?: number; runId?: string }
+  | { resource: 'view'; projectSession?: ProjectSessionContext; view: import('./leekwriter-mcp-views').LeekWriterMcpView; chapterNumber?: number; runId?: string }
   | ({ projectSession: ProjectSessionContext } & (
     | { resource: 'outline'; config?: Partial<NovelConfig> }
     | { resource: 'premise' | 'worldbuilding' | 'blueprints' | 'characters' | 'plot' | 'knowledge' }
@@ -1468,13 +1468,13 @@ export type YauWriterMcpChange =
     | { resource: 'setup'; config: Partial<NovelConfig> }
   ))
 
-interface YauWriterMcpEvents {
-  'project:yauwriter-mcp-change': YauWriterMcpChange
+interface LeekWriterMcpEvents {
+  'project:leekwriter-mcp-change': LeekWriterMcpChange
 }
 
 // ===== 合并所有频道 =====
-export type AllInvokeChannels = LegacyRosterGenerationChannels & CharacterAvatarChannels & CloudBackupChannels & GraphGenerationChannels & FinalizationGenerationChannels & EditorInlineGenerationChannels & ImportGenerationChannels & AgentGenerationChannels & ReviewRevisionGenerationInvokeChannels & FinalizedCharacterGenerationChannels & CharacterProposalChannels & GenerationOwnerChannels & StartupChannels & WindowChannels & ModelProviderResourceChannels & ConfigChannels & ProjectChannels & FileChannels & AppDataChannels & LLMChannels & DatabaseChannels & KnowledgeBaseChannels & ChapterLifecycleChannels & ImportChannels & MCPChannels & YauWriterMcpChannels
-export type AllEventChannels = GenerationOwnerEvents & WindowEvents & PortableExportEvents & YauWriterMcpEvents
+export type AllInvokeChannels = LegacyRosterGenerationChannels & CharacterAvatarChannels & CloudBackupChannels & GraphGenerationChannels & FinalizationGenerationChannels & EditorInlineGenerationChannels & ImportGenerationChannels & AgentGenerationChannels & ReviewRevisionGenerationInvokeChannels & FinalizedCharacterGenerationChannels & CharacterProposalChannels & GenerationOwnerChannels & StartupChannels & WindowChannels & ModelProviderResourceChannels & ConfigChannels & ProjectChannels & FileChannels & AppDataChannels & LLMChannels & DatabaseChannels & KnowledgeBaseChannels & ChapterLifecycleChannels & ImportChannels & MCPChannels & LeekWriterMcpChannels
+export type AllEventChannels = GenerationOwnerEvents & WindowEvents & PortableExportEvents & LeekWriterMcpEvents
 
 /** 提取 invoke 频道名 */
 export type InvokeChannel = keyof AllInvokeChannels

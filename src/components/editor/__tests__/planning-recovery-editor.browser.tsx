@@ -88,7 +88,7 @@ beforeEach(() => {
     if (channel === 'generation:restart') throw new Error('RESTART_BOUNDARY_OBSERVED')
     throw new Error(`Unexpected IPC ${channel}`)
   })
-  Object.assign(window, { yauWriterAPI: { invoke, on: vi.fn(() => () => {}), once: vi.fn(), send: vi.fn() } })
+  Object.assign(window, { leekWriterAPI: { invoke, on: vi.fn(() => () => {}), once: vi.fn(), send: vi.fn() } })
   container = document.createElement('div'); document.body.append(container); root = createRoot(container)
 })
 afterEach(async () => {
@@ -96,7 +96,7 @@ afterEach(async () => {
   useEditorStore.getState().clearTabs()
   useEditorStore.setState(initialEditor); useProjectStore.setState(initialProject); useWorkflowStore.setState(initialWorkflow)
   useLLMStore.setState(initialLLM)
-  setActiveProjectSessionContext(null); Reflect.deleteProperty(window, 'yauWriterAPI'); vi.restoreAllMocks()
+  setActiveProjectSessionContext(null); Reflect.deleteProperty(window, 'leekWriterAPI'); vi.restoreAllMocks()
 })
 async function render(kind: 'outline' | 'blueprint') {
   openPlanningRecoveryDraft(context, session.projectPath, '恢复稿')

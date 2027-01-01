@@ -41,7 +41,7 @@ function activeProject() {
 
 function installVela(invoke: (channel: string, ...args: unknown[]) => unknown) {
   vi.stubGlobal('window', {
-    yauWriterAPI: {
+    leekWriterAPI: {
       invoke: vi.fn((channel: string, ...args: unknown[]) => {
         if (channel === 'fs:list-dir' && args[0] === `${projectPath}/.vela/skills`) {
           return Promise.resolve([])

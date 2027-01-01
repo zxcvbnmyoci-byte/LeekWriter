@@ -32,7 +32,7 @@ function bridge(recovery: GenerationRecoveryContext) {
     if (channel === 'db:draft-get-latest') throw new Error('CONTEXT_READING_REACHED')
     throw new Error(`UNEXPECTED_CHANNEL:${channel}`)
   })
-  vi.stubGlobal('window', { yauWriterAPI: { invoke, on: () => () => {} } })
+  vi.stubGlobal('window', { leekWriterAPI: { invoke, on: () => () => {} } })
   useProjectStore.setState({ currentProject: { id: session.projectId, path: session.projectPath,
     sessionLease: session.leaseId, name: '合成恢复测试', novelConfig: {} } as never })
   return invoke

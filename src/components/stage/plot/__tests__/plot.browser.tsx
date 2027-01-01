@@ -83,7 +83,7 @@ beforeEach(() => {
     }
     throw new Error(`未配置调用：${channel}`)
   })
-  Object.defineProperty(window, 'yauWriterAPI', { configurable: true, value: { invoke, on: () => () => {} } })
+  Object.defineProperty(window, 'leekWriterAPI', { configurable: true, value: { invoke, on: () => () => {} } })
   useProjectStore.setState({ currentProject: { id: session.projectId, path: session.projectPath, sessionLease: session.leaseId, name: '雨夜列车', novelConfig: { totalChapters: 24 } } as unknown as ProjectData })
   useLLMStore.setState({ loaded: true, models: [{ id: 'm1', name: '夹具模型', modelName: 'fixture', purposes: ['generation'] }] as never, defaultModelId: 'm1' })
   setActiveProjectSessionContext(session)
@@ -356,7 +356,7 @@ describe('剧情与伏笔', () => {
     await render('plans')
     await vi.waitFor(() => expect(document.body.textContent).toContain('灰色的信是谁寄的'))
     expect(document.body.textContent).toContain('Agent 伏笔协作（MCP）')
-    expect(document.body.textContent).toContain('yauwriter_save_thread')
+    expect(document.body.textContent).toContain('leekwriter_save_thread')
     expect(document.body.textContent).not.toContain('没有已配置且可用于文本生成的模型')
     expect(document.querySelector('select[aria-label="本次识别用的模型"]')).toBeNull()
   })

@@ -14,7 +14,7 @@ let container: HTMLDivElement | undefined
 let root: Root | undefined
 
 beforeEach(async () => {
-  Object.defineProperty(window, 'yauWriterAPI', {
+  Object.defineProperty(window, 'leekWriterAPI', {
     configurable: true,
     value: {
       invoke: vi.fn(async (channel: string) => {

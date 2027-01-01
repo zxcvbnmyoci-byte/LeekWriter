@@ -9,7 +9,7 @@ it('桌面 WebView 没有空闲回调时，启动后仍可从书架进入新建�
   const globalGeneration = crypto.randomUUID()
   vi.stubGlobal('requestIdleCallback', undefined)
   vi.stubGlobal('cancelIdleCallback', undefined)
-  vi.stubGlobal('yauWriterAPI', undefined)
+  vi.stubGlobal('leekWriterAPI', undefined)
   vi.stubGlobal('__TAURI__', {
     core: {
       async invoke(_command: string, { channel }: { channel: string }) {

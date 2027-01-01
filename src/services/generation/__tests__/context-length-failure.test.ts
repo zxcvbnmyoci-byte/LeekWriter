@@ -68,7 +68,7 @@ describe('讨论区 #77：上下文超长码在每条消费路径上都保留', 
       if (channel === 'import-generation:execute') return { run: view, outcome: { ...failed, receipt: { ...failed.receipt, diagnostics } } }
       throw new Error(channel)
     })
-    vi.stubGlobal('window', { yauWriterAPI: { invoke } })
+    vi.stubGlobal('window', { leekWriterAPI: { invoke } })
     const context: WorkflowContext = { runId: 'workflow', projectPath: project.projectPath, projectSession: project,
       generationModelId: 'model', writingLanguage: 'zh-CN', uiLocale: 'zh-CN', interfaceLocale: shown('zh-CN'), data: {}, cancelled: false }
     const runtime = await createWorkflowMainGenerationRuntime({ context, callbacks: { log: vi.fn(), setProgress: vi.fn(), appendText: vi.fn(), setGenerationActivity },
@@ -91,7 +91,7 @@ describe('讨论区 #77：上下文超长码在每条消费路径上都保留', 
       if (channel === 'import-generation:execute') return { run: view, outcome: completed }
       throw new Error(channel)
     })
-    vi.stubGlobal('window', { yauWriterAPI: { invoke } })
+    vi.stubGlobal('window', { leekWriterAPI: { invoke } })
     const context: WorkflowContext = { runId: 'workflow', projectPath: project.projectPath, projectSession: project,
       generationModelId: 'model', writingLanguage: 'zh-CN', uiLocale: 'zh-CN', interfaceLocale: shown('zh-CN'), data: {}, cancelled: false }
     const runtime = await createWorkflowMainGenerationRuntime({ context, callbacks: { log: vi.fn(), setProgress: vi.fn(), appendText: vi.fn(), setGenerationActivity },
@@ -113,7 +113,7 @@ describe('讨论区 #77：上下文超长码在每条消费路径上都保留', 
       if (channel === 'finalization-generation:execute') return { run: stored.view, outcome: failedOutcome(CODE) }
       throw new Error(channel)
     })
-    vi.stubGlobal('window', { yauWriterAPI: { invoke, on: () => () => {} } })
+    vi.stubGlobal('window', { leekWriterAPI: { invoke, on: () => () => {} } })
     await expect(runFinalizationGeneration({ session: project, slot, modelId: () => '模型', cancelled: () => false })).rejects.toThrow(CODE)
     vi.unstubAllGlobals()
     expect(describeFinalizationStepError(CODE, zh => zh)).toContain('调低最大输出 Tokens')
@@ -201,7 +201,7 @@ it('定稿后处理重入时保留的失败候选不掩盖本步骤的上下文�
     view: { handle, artifacts: [failedCandidate], status: 'failed', ledger: { physicalRequests: 2 }, budgetDiagnostics: [{ failureCode: latest }, { failureCode: sibling }] },
     attemptCount: 1, modelId: '模型', context: { slot }, sourceStatus: 'current', latestAttempt: { attemptId: '本步骤', inFlight: false, finishReason: null, failureCode: latest } })
   const start = (stored: unknown) => {
-    vi.stubGlobal('window', { yauWriterAPI: { invoke: vi.fn(async (channel: string) => {
+    vi.stubGlobal('window', { leekWriterAPI: { invoke: vi.fn(async (channel: string) => {
       if (channel === 'finalization-generation:read' || channel === 'finalization-generation:begin') return stored
       throw new Error(channel)
     }), on: () => () => {} } })

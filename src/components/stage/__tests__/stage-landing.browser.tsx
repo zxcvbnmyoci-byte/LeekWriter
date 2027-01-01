@@ -124,7 +124,7 @@ describe('打开作品时的落点', () => {
       useStageStore.setState({ work: { session: current, architecture: PARTIAL_ARCHITECTURE, blueprints } })
       useDraftStore.setState({ draftsByChapter: drafts as never, dataProjectSession: current, loading: false })
     })
-    Object.defineProperty(window, 'yauWriterAPI', { configurable: true, value: { invoke: async (channel: string) => {
+    Object.defineProperty(window, 'leekWriterAPI', { configurable: true, value: { invoke: async (channel: string) => {
       if (channel === 'db:draft-get-full') return { content: '雾钟又提前响了一刻。' }
       throw new Error(`unexpected IPC ${channel}`)
     }, on: () => () => {} } })
@@ -132,7 +132,7 @@ describe('打开作品时的落点', () => {
       await act(async () => root!.render(<Landing />))
       await vi.waitFor(() => expect(useEditorStore.getState().activeTabId).not.toBeNull())
     } finally {
-      Reflect.deleteProperty(window, 'yauWriterAPI')
+      Reflect.deleteProperty(window, 'leekWriterAPI')
     }
     const active = useEditorStore.getState().tabs.find(tab => tab.id === useEditorStore.getState().activeTabId)
     return { type: active?.type, chapter: active?.chapterNumber }
@@ -213,7 +213,7 @@ describe('打开作品时流程脊等各稿的审稿与修稿记录', () => {
         default: throw new Error(`unexpected IPC ${channel}`)
       }
     })
-    Object.defineProperty(window, 'yauWriterAPI', { configurable: true, value: { invoke, on: vi.fn(() => () => {}), once: vi.fn(), send: vi.fn() } })
+    Object.defineProperty(window, 'leekWriterAPI', { configurable: true, value: { invoke, on: vi.fn(() => () => {}), once: vi.fn(), send: vi.fn() } })
     return { release: (read: number) => releases[read]() }
   }
 
@@ -223,7 +223,7 @@ describe('打开作品时流程脊等各稿的审稿与修稿记录', () => {
   const flush = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
 
   afterEach(() => {
-    Reflect.deleteProperty(window, 'yauWriterAPI')
+    Reflect.deleteProperty(window, 'leekWriterAPI')
   })
 
   it('落点不等记录，流程脊等这次打开的记录全部读完才出现，出现时各章就是读到的阶段；单章视图先读完自己那一稿也不提前出现', async () => {

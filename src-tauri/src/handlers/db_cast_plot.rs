@@ -1066,6 +1066,13 @@ pub(crate) fn commit_finalization_in_transaction(conn: &Connection, req: &Value)
     )
     .map_err(|e| e.to_string())?;
 
+    let scope = format!("chapter:{ch_num}");
+    let slot: Option<i64> = tx.query_row(
+        "SELECT slot FROM creative_variants WHERE kind='draft' AND scope_key=?1 AND content=?2 ORDER BY slot LIMIT 1",
+        params![scope,body], |r|r.get(0)).optional().map_err(|e|e.to_string())?;
+    super::db_core::finalize_variant(tx, &json!({"kind":"draft","scopeKey":scope,
+        "sourceSlot":slot,"title":ch_title,"content":body}))?;
+
     let stored_fin_id: String = tx
         .query_row(
             "SELECT finalization_id FROM finalization_outbox_all WHERE draft_id = ?1",

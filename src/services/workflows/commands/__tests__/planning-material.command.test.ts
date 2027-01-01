@@ -41,7 +41,7 @@ const originalDefaultModelId = useLLMStore.getState().defaultModelId
 describe('planning material character extraction', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.stubGlobal('window', { yauWriterAPI: { invoke: vi.fn(async (channel: string, ...args: unknown[]) => {
+    vi.stubGlobal('window', { leekWriterAPI: { invoke: vi.fn(async (channel: string, ...args: unknown[]) => {
       if (channel === 'character-proposal:stage') return proposalBatchFixture((args[0] as { source: CharacterProposalSource }).source)
       if (channel === 'character-proposal:approve') return { batch: { proposalBatchId: 'fixture-proposals', revision: 1, status: 'approved', items: [] } as unknown as CharacterProposalBatch, created: [] }
       if (channel === 'prompt:load-global') return { templates: [], diagnostics: [] }
@@ -80,7 +80,7 @@ describe('planning material character extraction', () => {
       throw new Error(`Unexpected IPC channel: ${channel}`)
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn() },
+      leekWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn() },
     })
     const generateStream = vi.fn(async (_messages, streamCallbacks) => {
       streamCallbacks.onDone?.(JSON.stringify({
@@ -136,7 +136,7 @@ describe('planning material character extraction', () => {
       if (channel === 'fs:check-exists') return false
       throw new Error(`Unexpected IPC channel: ${channel}`)
     })
-    vi.stubGlobal('window', { yauWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn() } })
+    vi.stubGlobal('window', { leekWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn() } })
     useLLMStore.setState({ defaultModelId: 'model-1' })
     useFakeModelStream.setState({ generateStream: vi.fn(async (_messages, streamCallbacks) => {
       streamCallbacks.onDone?.(JSON.stringify({ results: [{ sourceId: '1:1', characterCards: [{ name: '周岚', role: 'supporting' }] }] }), undefined, 'stop')
@@ -165,7 +165,7 @@ describe('planning material character extraction', () => {
       throw new Error(`Unexpected IPC channel: ${channel}`)
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn() },
+      leekWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn() },
     })
     const generateStream = vi.fn(async (_messages, streamCallbacks) => {
       streamCallbacks.onDone?.(JSON.stringify({
@@ -221,7 +221,7 @@ describe('planning material character extraction', () => {
       throw new Error(`Unexpected IPC channel: ${channel}`)
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn() },
+      leekWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn() },
     })
     let observedPrompt = ''
     useLLMStore.setState({ defaultModelId: 'model-1' })
@@ -341,7 +341,7 @@ describe('planning material character extraction', () => {
       throw new Error(`Unexpected IPC channel: ${channel}`)
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn() },
+      leekWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn() },
     })
     const generateStream = vi.fn(async (_messages, streamCallbacks) => {
       streamCallbacks.onDone?.(JSON.stringify({
@@ -467,7 +467,7 @@ describe('planning material character extraction', () => {
       throw new Error(`Unexpected IPC channel: ${channel}`)
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn() },
+      leekWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn() },
     })
     useLLMStore.setState({ defaultModelId: 'model-1' })
     useFakeModelStream.setState({ generateStream: vi.fn(async (_messages, streamCallbacks) => {

@@ -12,7 +12,7 @@ export interface SettingsPageSpec {
 export const SETTINGS_GROUPS: readonly { id: string; name: Pair; pages: readonly SettingsPageSpec[] }[] = [
   { id: 'common', name: ['常用', 'Common'], pages: [
     { id: 'appearance', name: ['软件外观', 'Appearance'], lede: ['切换护眼主题、字体与界面缩放，改动立即生效。', 'Switch eye-care themes, fonts and zoom. Changes apply right away.'] },
-    { id: 'yauwriter-mcp', name: ['Agent MCP', 'Agent MCP'], lede: ['让外部 Agent 通过 MCP 协议读写创作或修改你的作品。', 'Let external Agents read, write, create, or revise your books via MCP.'] },
+    { id: 'leekwriter-mcp', name: ['Agent MCP', 'Agent MCP'], lede: ['让外部 Agent 通过 MCP 协议读写创作或修改你的作品。', 'Let external Agents read, write, create, or revise your books via MCP.'] },
   ] },
   { id: 'other', name: ['数据与关于', 'Data & About'], pages: [
     { id: 'backup', name: ['项目备份', 'Project backup'], lede: ['将作品备份到本机或坚果云。恢复时会创建新副本，保留原作品。', 'Back up your book locally or to Nutstore. Restoring creates a new copy and keeps the original.'] },

@@ -35,7 +35,7 @@ describe('explicit character proposal adoption', () => {
   it('submits only the previewed batch revision and decisions and avoids repeating a successful adoption', async () => {
     const state = context(), original = state.data.characterProposalBatch as CharacterProposalBatch
     const invoke = vi.fn(async () => ({ batch: { ...original, status: 'approved', revision: 8 }, created: [] }))
-    vi.stubGlobal('window', { yauWriterAPI: { invoke } })
+    vi.stubGlobal('window', { leekWriterAPI: { invoke } })
     const command = new AdoptGeneratedCharactersCommand()
     expect(await command.execute({ step: {}, context: state, callbacks })).toContain('采用决策已保存')
     await command.execute({ step: {}, context: state, callbacks })
@@ -45,14 +45,14 @@ describe('explicit character proposal adoption', () => {
   })
   it('cancel leaves the proposal readable and performs zero approval calls', async () => {
     const state = context(); state.cancelled = true
-    const invoke = vi.fn(); vi.stubGlobal('window', { yauWriterAPI: { invoke } })
+    const invoke = vi.fn(); vi.stubGlobal('window', { leekWriterAPI: { invoke } })
     await expect(new AdoptGeneratedCharactersCommand().execute({ step: {}, context: state, callbacks })).rejects.toThrow()
     expect(invoke).not.toHaveBeenCalled()
     expect(state.data.characterProposalBatch).toEqual(batch())
   })
   it('a stale approval refusal keeps the exact shown candidate for copy or later inspection', async () => {
     const state = context(), original = state.data.characterProposalBatch
-    const invoke = vi.fn(async () => { throw new Error('CHARACTER_PROPOSAL_REVISION_CONFLICT') }); vi.stubGlobal('window', { yauWriterAPI: { invoke } })
+    const invoke = vi.fn(async () => { throw new Error('CHARACTER_PROPOSAL_REVISION_CONFLICT') }); vi.stubGlobal('window', { leekWriterAPI: { invoke } })
     await expect(new AdoptGeneratedCharactersCommand().execute({ step: {}, context: state, callbacks })).rejects.toThrow('CHARACTER_PROPOSAL_REVISION_CONFLICT')
     expect(state.data.characterProposalBatch).toBe(original)
   })

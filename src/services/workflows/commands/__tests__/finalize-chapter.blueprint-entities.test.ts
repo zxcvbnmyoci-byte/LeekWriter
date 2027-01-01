@@ -87,7 +87,7 @@ describe('FinalizeChapterCommand blueprint character fallback', () => {
       if (channel === 'db:draft-get-meta') return { id: 33, version: 1, status: 'draft', source: 'write' }
       throw new Error(`unexpected IPC: ${channel}`)
     })
-    vi.stubGlobal('window', { yauWriterAPI: { invoke } })
+    vi.stubGlobal('window', { leekWriterAPI: { invoke } })
     const command = new FinalizeChapterCommand({
       draftPath: 'ai-novel://draft/33',
       draftContent: CONTENT,
@@ -179,7 +179,7 @@ describe('FinalizeChapterCommand blueprint character fallback', () => {
           throw new Error(`unexpected IPC: ${channel}`)
       }
     })
-    vi.stubGlobal('window', { yauWriterAPI: { invoke } })
+    vi.stubGlobal('window', { leekWriterAPI: { invoke } })
 
     let completionIndex = 0
     useLLMStore.setState({ defaultModelId: 'test-model' })

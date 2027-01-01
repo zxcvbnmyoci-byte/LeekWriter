@@ -1,7 +1,9 @@
+import { useFinalizeTarget } from './quick-finalize'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react'
 import { ArrowLeft, ArrowRight, BadgeCheck, Check, Columns2, Copy, Save, X } from 'lucide-react'
 import {
   CREATIVE_VARIANT_SLOTS,
+  readSlotContents,
   variantSlotLabel,
   type CreativeVariantFinalization,
   type CreativeVariantSlot,
@@ -22,18 +24,19 @@ interface DraftVariantsBarProps {
   currentContent: string
   currentBodyRef: MutableRefObject<string>
   onApplySlotContent: (nextContent: string) => Promise<void>
+  onQuickFinalize?: (content: string) => Promise<void>
   onCompareChange?: (comparing: boolean) => void
   onActiveTabChange?: (tab: 'final' | CreativeVariantSlot) => void
 }
 
 type DraftBarTab = 'final' | CreativeVariantSlot
 
-const EMPTY_SLOTS: Record<CreativeVariantSlot, string> = { 1: '', 2: '', 3: '', 4: '' }
-const ALL_COMPARE_OPTIONS: readonly DraftBarTab[] = [1, 2, 3, 4, 'final']
+const EMPTY_SLOTS: Record<CreativeVariantSlot, string> = { 1: '', 2: '', 3: '', 4: '', 5: '', 6: '' }
+const ALL_COMPARE_OPTIONS: readonly DraftBarTab[] = [...CREATIVE_VARIANT_SLOTS, 'final']
 
 /**
- * 正文页单行「正文定稿 + 草稿 1–4 + 对比精选 + 存为草稿」切换条，
- * 以及全宽双栏「对比精选」工作区（点击对比精选后自动收起右侧栏，左右任意选择草稿 1–4 或定稿双栏对照与互摘）。
+ * 正文页单行「正文定稿 + 草稿 1–6 + 对比精选 + 存为草稿」切换条，
+ * 以及全宽双栏「对比精选」工作区（点击对比精选后自动收起右侧栏，左右任意选择草稿 1–6 或定稿双栏对照与互摘）。
  */
 export default function DraftVariantsBar(props: DraftVariantsBarProps) {
   return <DraftVariantsBarInner key={`${props.projectKey}:chapter:${props.chapterNumber}`} {...props} />
@@ -46,6 +49,7 @@ function DraftVariantsBarInner({
   currentContent,
   currentBodyRef,
   onApplySlotContent,
+  onQuickFinalize,
   onCompareChange,
   onActiveTabChange,
 }: DraftVariantsBarProps) {
@@ -98,7 +102,7 @@ function DraftVariantsBarInner({
     }
   }, [onCompareChange])
 
-  // 加载本章草稿 1-4 与正文定稿
+  // 加载本章草稿 1-6 与正文定稿
   useEffect(() => {
     let alive = true
     const session = getSession()
@@ -106,12 +110,7 @@ function DraftVariantsBarInner({
 
     void loadCreativeVariants(session, 'draft', scopeKey).then(async group => {
       if (!alive || !isProjectSessionCurrent(session)) return
-      const next: Record<CreativeVariantSlot, string> = {
-        1: group.slots[1].content,
-        2: group.slots[2].content,
-        3: group.slots[3].content,
-        4: group.slots[4].content,
-      }
+      const next = readSlotContents(group)
       const allEmpty = CREATIVE_VARIANT_SLOTS.every(slot => !next[slot].trim())
       const seed = initialBodyRef.current
       if (allEmpty && seed.trim()) {
@@ -124,9 +123,19 @@ function DraftVariantsBarInner({
         }
       }
       if (!alive || !isProjectSessionCurrent(session)) return
+      // On reopen the editor contains the last selected draft, not always #1.
+      // An unmatched body must never be written over an occupied slot.
+      if (editable) {
+        const selected = CREATIVE_VARIANT_SLOTS.find(i => next[i] === seed)
+          ?? CREATIVE_VARIANT_SLOTS.find(i => !next[i].trim())
+        setActiveTab(selected ?? 'final')
+        if (!selected) setFinalBuffer(seed)
+      }
       setSlots(next)
       setFinalization(group.finalization)
-      setFinalBuffer(group.finalization?.content ?? (!editable ? seed : ''))
+      if (!editable || allEmpty || CREATIVE_VARIANT_SLOTS.some(i => next[i] === seed || !next[i].trim())) {
+        setFinalBuffer(!editable ? seed : (group.finalization?.content ?? ''))
+      }
       if (!editable && (group.finalization || seed.trim())) {
         setActiveTab('final')
       }
@@ -145,7 +154,7 @@ function DraftVariantsBarInner({
     }
   }, [projectKey, scopeKey, getSession, editable])
 
-  // 外部 Agent 通过 MCP 写入草稿 1-4 时自动刷新非当前激活槽位与定稿状态
+  // 外部 Agent 通过 MCP 写入草稿 1-6 时自动刷新非当前激活槽位与定稿状态
   useEffect(() => globalEventBus.on('REFRESH_RESOURCE', ({ projectSession, resources }) => {
     if (!isProjectSessionCurrent(projectSession) || !isProjectSessionPath(projectSession, projectKey)) return
     if (!resources.some(r => r === 'drafts' || r === 'all')) return
@@ -155,7 +164,7 @@ function DraftVariantsBarInner({
         const next = { ...prev }
         for (const slot of CREATIVE_VARIANT_SLOTS) {
           if (activeTabRef.current !== slot) {
-            next[slot] = group.slots[slot].content
+            next[slot] = group.slots[slot]?.content ?? ''
           }
         }
         return next
@@ -170,7 +179,7 @@ function DraftVariantsBarInner({
 
   // 非对比模式下，编辑器正文变化时防抖写回当前激活槽位
   useEffect(() => {
-    if (!ready || !editable || compareOpen) return
+    if (!ready || !editable || compareOpen || busy) return
     const tab = activeTabRef.current
     if (tab === 'final') {
       if (finalBufferRef.current === currentContent) return
@@ -200,7 +209,7 @@ function DraftVariantsBarInner({
     return () => {
       if (syncTimerRef.current) clearTimeout(syncTimerRef.current)
     }
-  }, [currentContent, editable, ready, compareOpen, scopeKey, getSession, currentBodyRef])
+  }, [currentContent, editable, ready, compareOpen, busy, scopeKey, getSession, currentBodyRef])
 
   const tabLabel = (tab: DraftBarTab) => (
     tab === 'final' ? text('正文定稿', 'Final prose') : variantSlotLabel('draft', tab, text)
@@ -355,9 +364,14 @@ function DraftVariantsBarInner({
         notifyVariantStatsChanged()
       }
       const nextContent = nextTab === 'final' ? finalBufferRef.current : (slotsRef.current[nextTab] ?? '')
-      setActiveTab(nextTab)
+      if (!isProjectSessionCurrent(session) || prevBody !== currentBodyRef.current) return
       await onApplySlotContent(nextContent)
+      if (!isProjectSessionCurrent(session) || currentBodyRef.current !== nextContent) return
+      setActiveTab(nextTab)
+      return true
     } catch {
+      // If the editor accepted the change but saving failed, do not sync it to the previous slot.
+      if (currentBodyRef.current === (nextTab === 'final' ? finalBufferRef.current : slotsRef.current[nextTab])) setActiveTab(nextTab)
       toast.error(nextTab === 'final'
         ? text('切换到正文定稿失败', 'Could not switch to Final prose')
         : text(`切换到草稿${nextTab}失败`, `Could not switch to Draft ${nextTab}`))
@@ -432,6 +446,32 @@ function DraftVariantsBarInner({
     slot,
     words: countDraftUnits(readTabContent(slot)),
   }))
+  useFinalizeTarget({
+    kind: 'draft', scopeKey,
+    enabled: ready && editable && !busy && !compareOpen && onQuickFinalize
+      ? CREATIVE_VARIANT_SLOTS.filter(i => readTabContent(i).trim()) : [],
+    run: async slot => {
+      const session = getSession()
+      if (!session || !onQuickFinalize || busy || !editable || !ready || compareOpen) return
+      const body = readTabContent(slot)
+      if (!body.trim()) return
+      if (activeTab !== slot && !await handleSwitchTab(slot)) return
+      if (!isProjectSessionCurrent(session) || currentBodyRef.current !== body) return
+      setBusy(true)
+      try {
+        if (syncTimerRef.current) clearTimeout(syncTimerRef.current)
+        await saveCreativeVariant(session, { kind: 'draft', scopeKey, slot, title: `草稿${slot}`, content: body })
+        if (!isProjectSessionCurrent(session) || currentBodyRef.current !== body) return
+        setSlots(prev => ({ ...prev, [slot]: body }))
+        notifyVariantStatsChanged()
+        await onQuickFinalize(body)
+      } catch {
+        toast.error(text('草稿保存失败，未定稿', 'Draft could not be saved. Nothing was finalized.'))
+      } finally {
+        setBusy(false)
+      }
+    },
+  })
   const filledDraftCount = slotWordCounts.filter(item => item.words > 0).length
   const liveFinalWords = countDraftUnits(readTabContent('final'))
 
@@ -439,7 +479,7 @@ function DraftVariantsBarInner({
   const rightText = readTabContent(rightSource)
 
   return (
-    <div className="wa-draft-variants" data-comparing={compareOpen || undefined} aria-label={text('本章正文定稿与草稿 1–4', 'Chapter final prose and drafts 1–4')}>
+    <div className="wa-draft-variants" data-comparing={compareOpen || undefined} aria-label={text('本章正文定稿与草稿 1–6', 'Chapter final prose and drafts 1–6')}>
       <div className="wa-draft-variants-row">
         <div className="wa-draft-slots" role="tablist" aria-label={text('正文定稿与草稿槽位', 'Final prose and draft slots')}>
           <button

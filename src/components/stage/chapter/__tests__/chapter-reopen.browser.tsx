@@ -25,7 +25,7 @@ const original = {
   editor: useEditorStore.getState(), project: useProjectStore.getState(), drafts: useDraftStore.getState(),
   stage: useStageStore.getState(), llm: useLLMStore.getState(), workflow: useWorkflowStore.getState(),
 }
-const SEEN_KEY = `yauwriter:replacement-impact-seen:${SESSION.projectId}`
+const SEEN_KEY = `leekwriter:replacement-impact-seen:${SESSION.projectId}`
 
 let root: Root | undefined
 let host: HTMLDivElement | undefined
@@ -81,7 +81,7 @@ afterEach(async () => {
   vi.restoreAllMocks()
   await unmount()
   localStorage.removeItem(SEEN_KEY)
-  Reflect.deleteProperty(window, 'yauWriterAPI')
+  Reflect.deleteProperty(window, 'leekWriterAPI')
   setActiveProjectSessionContext(null)
   useEditorStore.setState(original.editor, true)
   useProjectStore.setState(original.project, true)

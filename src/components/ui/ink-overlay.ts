@@ -1,8 +1,8 @@
 import { useLayoutEffect, useState } from 'react'
 import { useThemeStore } from '../../stores/theme-store'
 
-const HOST_ID = 'yauwriter-ink-overlay'
-const TOAST_MOUNT_ID = 'yauwriter-ink-toasts'
+const HOST_ID = 'leekwriter-ink-overlay'
+const TOAST_MOUNT_ID = 'leekwriter-ink-toasts'
 let unsubscribeTheme: (() => void) | undefined
 
 /**

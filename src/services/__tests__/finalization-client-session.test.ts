@@ -13,7 +13,7 @@ const frozenSession = {
 beforeEach(() => {
   invoke.mockReset()
   invoke.mockResolvedValue({ success: true, committed: true })
-  vi.stubGlobal('window', { yauWriterAPI: { invoke } })
+  vi.stubGlobal('window', { leekWriterAPI: { invoke } })
   setActiveProjectSessionContext(frozenSession)
 })
 

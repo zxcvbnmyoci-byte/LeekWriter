@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { countDraftUnits } from '../../../shared/draft-units'
 import type { CreativeVariantSlot } from '../../../shared/creative-variants'
 import { formatResourceUri } from '../../../shared/project-paths'
-import type { EditorTab } from '../../../stores/editor-store'
-import { readDraftBody } from '../../../stores/draft-store'
+import { isOpenReopenDraft } from '../../../shared/chapter-reopen'
+import { useEditorStore, type EditorTab } from '../../../stores/editor-store'
+import { readDraftBody, useDraftStore } from '../../../stores/draft-store'
 import { useLocaleStore } from '../../../stores/locale-store'
 import { chapterPhase } from '../../../stores/navigation/stage-progress'
 import { useStageStore, type StageSheet } from '../../../stores/navigation/stage-store'
@@ -179,6 +180,8 @@ function DraftChapter({ tab, filePath, projectKey }: { tab: EditorTab; filePath:
       ? text(`正文定稿 · ${units} 字`, `Final · ${units} ${pluralEn(charCount, 'word')}`)
       : text(`草稿 ${activeDraftSlot} · ${units} 字`, `Draft ${activeDraftSlot} · ${units} ${pluralEn(charCount, 'word')}`)
   const editable = !draft.isReadonly && !draft.isChapterBusy
+  const hasFinal = useDraftStore(s => chapterNumber !== undefined && s.draftsByChapter[chapterNumber]?.some(d => d.status === 'finalized'))
+  const quickAllowed = draft.canFinalize && draft.meta && (!hasFinal || isOpenReopenDraft(draft.meta))
 
   const handleCharCountChange = useCallback((nextCount: number, authorEdit = false) => {
     const delta = nextCount - prevCharCountRef.current
@@ -244,12 +247,17 @@ function DraftChapter({ tab, filePath, projectKey }: { tab: EditorTab; filePath:
                   editable={editable && !switching && !covered}
                   currentContent={tab.content ?? ''}
                   currentBodyRef={draft.currentBodyRef}
+                  onQuickFinalize={quickAllowed ? async body => {
+                    const editor = useEditorStore.getState()
+                    if (editor.activeTabId !== tab.id || editor.tabs.find(t => t.id === tab.id)?.content !== body) return
+                    await draft.finalize(body)
+                  } : undefined}
                   onCompareChange={setComparingDrafts}
                   onActiveTabChange={setActiveDraftSlot}
                   onApplySlotContent={async (nextContent) => {
                     const bridge = getActiveEditorBridge()
                     if (bridge) {
-                      bridge.replaceAllContent(nextContent)
+                      if (!bridge.replaceAllContent(nextContent)) throw new Error("EDITOR_REJECTED_CHANGE")
                     } else {
                       draft.onBodyChange(nextContent)
                     }

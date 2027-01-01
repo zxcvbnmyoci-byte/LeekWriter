@@ -19,7 +19,7 @@ import {
   projectSessionContextFromProject,
   sameProjectSessionContext,
 } from './shared/project-session-context'
-import { handleYauWriterMcpChange } from './services/yauwriter-mcp-renderer'
+import { handleLeekWriterMcpChange } from './services/leekwriter-mcp-renderer'
 import { getAutoNextChapterPrefill, type NextChapterBlueprint } from './services/auto-next-chapter'
 
 /** 主应用：作家助手风格工作台（保留 MCP 能力，去除内置 AI 接入），以及全局对话框与快捷键。 */
@@ -107,12 +107,13 @@ export default function App() {
 
   useEffect(() => {
     let current = true
-    const off = ipc.on('project:yauwriter-mcp-change', change => {
-      if (change.resource !== 'writing') return handleYauWriterMcpChange(change)
+    const off = ipc.on('project:leekwriter-mcp-change', change => {
+      if (change.resource !== 'writing') return handleLeekWriterMcpChange(change)
       current = false
+      if (change.created || !change.lock) void useProjectStore.getState().loadRecentProjects()
       void receiveWriting(change.lock).catch(console.error)
     })
-    if (ipc.isElectron) void ipc.invoke('yauwriter-mcp:lock').then(lock => {
+    if (ipc.isElectron) void ipc.invoke('leekwriter-mcp:lock').then(lock => {
       if (current && lock) return receiveWriting(lock)
     }).catch(console.error)
     return () => { current = false; off() }

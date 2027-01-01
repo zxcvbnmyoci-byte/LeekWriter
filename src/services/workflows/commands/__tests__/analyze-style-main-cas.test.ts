@@ -32,7 +32,7 @@ it.each([
     if (channel === 'db:project-core-commit-generated') { await effect(); return { success: true } }
     throw new Error('禁止普通保存或额外调用：' + channel)
   })
-  vi.stubGlobal('window', { yauWriterAPI: { invoke, on: () => () => {} } })
+  vi.stubGlobal('window', { leekWriterAPI: { invoke, on: () => () => {} } })
   await expect(new AnalyzeWritingStyleCommand({ sampleText: '  作者样本。\r\n' }, undefined, custom ? effect : undefined).execute({
     step: {}, context: { runId: '文风动作', projectPath: session.projectPath, projectSession: session, writingLanguage: 'zh-CN', uiLocale: 'zh-CN', interfaceLocale: shown('zh-CN'), data: {}, cancelled: false },
     callbacks: { log: vi.fn(), appendText: vi.fn(), setProgress: vi.fn() },
@@ -51,7 +51,7 @@ it('导入文风只补空白时，界面显示主进程实际保留的文风，�
     budget: { maxAttempts: 32, maxRequestedOutputTokens: 2000000, maxRequestedOutputTokensPerAttempt: 32768, deadlineAt: 9999999999999 } }
   useProjectStore.setState({ currentProject: project as never })
   useLLMStore.setState({ defaultModelId: '合成模型' })
-  vi.stubGlobal('window', { yauWriterAPI: { on: () => () => {}, invoke: vi.fn(async (channel: string) => {
+  vi.stubGlobal('window', { leekWriterAPI: { on: () => () => {}, invoke: vi.fn(async (channel: string) => {
     if (channel === 'prompt:load-global') return { templates: [], diagnostics: [] }
     if (channel === 'fs:check-exists') return false
     if (channel === 'generation:begin' || channel === 'generation:read') return view
@@ -78,7 +78,7 @@ it('导入文风只补空白时，作者在设定页还没保存的文风保持�
   useProjectStore.setState({ currentProject: project as never })
   useProjectStore.getState().updateNovelConfig({ writingStyle: '作者没保存的文风' })
   useLLMStore.setState({ models: [{ id: '合成模型', purposes: ['generation'] }] as never, defaultModelId: '合成模型' })
-  vi.stubGlobal('window', { yauWriterAPI: { on: () => () => {}, invoke: vi.fn(async (channel: string) => {
+  vi.stubGlobal('window', { leekWriterAPI: { on: () => () => {}, invoke: vi.fn(async (channel: string) => {
     if (channel === 'prompt:load-global') return { templates: [], diagnostics: [] }
     if (channel === 'fs:check-exists') return false
     if (channel === 'generation:begin' || channel === 'generation:read') return view

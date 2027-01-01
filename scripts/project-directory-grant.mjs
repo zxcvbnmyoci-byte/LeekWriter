@@ -7,7 +7,7 @@ export async function chooseProjectDirectoryGrant(app, page, directory, purpose 
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [selectedPath] })
   }, directory)
   try {
-    const grant = await page.evaluate(pickerPurpose => window.yauWriterAPI.invoke('dialog:select-folder', pickerPurpose), purpose)
+    const grant = await page.evaluate(pickerPurpose => window.leekWriterAPI.invoke('dialog:select-folder', pickerPurpose), purpose)
     assert.equal(typeof grant?.grantId, 'string', 'project directory chooser did not issue a grant')
     return grant
   } finally {

@@ -79,7 +79,7 @@ afterEach(async () => {
   host?.remove()
   root = undefined
   host = undefined
-  Reflect.deleteProperty(window, 'yauWriterAPI')
+  Reflect.deleteProperty(window, 'leekWriterAPI')
   setActiveProjectSessionContext(null)
   useEditorStore.setState(original.editor, true)
   useProjectStore.setState(original.project, true)

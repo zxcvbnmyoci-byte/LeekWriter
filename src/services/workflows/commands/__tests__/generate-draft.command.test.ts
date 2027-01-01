@@ -569,7 +569,7 @@ describe('GenerateDraftCommand generation runtime boundary', () => {
       throw new Error(`unexpected IPC: ${channel}`)
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: {
+      leekWriterAPI: {
         invoke,
         on: vi.fn(() => () => {}),
         once: vi.fn(),

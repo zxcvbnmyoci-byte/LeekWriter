@@ -8,7 +8,7 @@ async function recovery() {
   const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input.documentText))), byte => byte.toString(16).padStart(2, '0')).join('')
   return { view: { handle, status: 'running', artifacts: [] }, modelId: '原模型', sourceStatus: 'current', context: { ...input, kind: 'author-draft', documentHash: hash } }
 }
-function bridge(invoke: ReturnType<typeof vi.fn>) { vi.stubGlobal('window', { yauWriterAPI: { invoke, on: () => () => {} } }) }
+function bridge(invoke: ReturnType<typeof vi.fn>) { vi.stubGlobal('window', { leekWriterAPI: { invoke, on: () => () => {} } }) }
 afterEach(() => vi.unstubAllGlobals())
 it('原 UTF16 选区与原 handle 恢复，不创建模型或预算', async () => {
   const stored = await recovery()

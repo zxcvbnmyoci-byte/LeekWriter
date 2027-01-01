@@ -235,14 +235,14 @@ export default function PlotThreads({ plot, onDelete }: PlotThreadsProps) {
         <section className="stage-threads-card" aria-label={text('Agent 伏笔协作（MCP）', 'Agent threads via MCP')}>
           <h2 className="stage-plot-h2">{text('Agent 伏笔协作（MCP）', 'Agent threads via MCP')}</h2>
           <p className="stage-plot-help">{text(
-            '伏笔建议与定稿识别已改为由外部 Agent 通过 MCP 协助完成。连接 Agent 后，可让它读取蓝图与定稿，调用 yauwriter_save_thread 规划伏笔，或调用 yauwriter_confirm_thread_event 记入线索变化。',
-            'Thread suggestions and event detection are handled by an external Agent via MCP. Connect your Agent to read blueprints and finals, call yauwriter_save_thread to plan threads, or yauwriter_confirm_thread_event to record changes.',
+            '伏笔建议与定稿识别已改为由外部 Agent 通过 MCP 协助完成。连接 Agent 后，可让它读取蓝图与定稿，调用 leekwriter_save_thread 规划伏笔，或调用 leekwriter_confirm_thread_event 记入线索变化。',
+            'Thread suggestions and event detection are handled by an external Agent via MCP. Connect your Agent to read blueprints and finals, call leekwriter_save_thread to plan threads, or leekwriter_confirm_thread_event to record changes.',
           )}</p>
           <div className="stage-threads-actions">
             <Button variant="secondary" size="sm" onClick={() => void plot.reload()}>
               <RefreshCw size={13} aria-hidden="true" />{text('刷新线索', 'Refresh threads')}
             </Button>
-            <Button variant="secondary" size="sm" onClick={() => navigate({ kind: 'settings', section: 'yauwriter-mcp' })}>
+            <Button variant="secondary" size="sm" onClick={() => navigate({ kind: 'settings', section: 'leekwriter-mcp' })}>
               <Plug size={13} aria-hidden="true" />{text('Agent MCP 设置', 'Agent MCP settings')}
             </Button>
           </div>

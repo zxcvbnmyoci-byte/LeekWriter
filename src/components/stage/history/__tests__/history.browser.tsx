@@ -78,7 +78,7 @@ beforeEach(() => {
     }
     throw new Error(`未配置调用：${channel}`)
   })
-  Object.defineProperty(window, 'yauWriterAPI', { configurable: true, value: { invoke, on: () => () => {} } })
+  Object.defineProperty(window, 'leekWriterAPI', { configurable: true, value: { invoke, on: () => () => {} } })
   useProjectStore.setState({ currentProject: { id: session.projectId, path: session.projectPath, sessionLease: session.leaseId, name: '雨夜列车', novelConfig: {} } as unknown as ProjectData })
   setActiveProjectSessionContext(session)
   useLocaleStore.setState({ locale: 'zh-CN' })

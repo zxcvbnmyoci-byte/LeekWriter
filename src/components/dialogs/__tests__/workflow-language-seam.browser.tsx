@@ -62,7 +62,7 @@ afterEach(async () => {
   container?.remove()
   root = undefined
   container = undefined
-  Reflect.deleteProperty(window, 'yauWriterAPI')
+  Reflect.deleteProperty(window, 'leekWriterAPI')
   setActiveProjectSessionContext(null)
   useLayoutStore.setState(originalLayoutState)
   useLLMStore.setState(originalLLMState)
@@ -95,7 +95,7 @@ describe('workflow launch language seams', () => {
       waitingForConfirm: false, waitingAfterStepIndex: -1,
     })
     setActiveProjectSessionContext(projectSession)
-    Object.defineProperty(window, 'yauWriterAPI', {
+    Object.defineProperty(window, 'leekWriterAPI', {
       configurable: true,
       value: {
         invoke: vi.fn(async (channel: string) => {
@@ -172,7 +172,7 @@ describe('workflow launch language seams', () => {
     useProjectStore.setState({ currentProject })
     useWorkflowStore.setState({ activeRuns: [], history: [], globalLogs: [], waitingRuns: {}, currentRun: null, waitingForConfirm: false, waitingAfterStepIndex: -1 })
     setActiveProjectSessionContext(projectSession)
-    Object.defineProperty(window, 'yauWriterAPI', {
+    Object.defineProperty(window, 'leekWriterAPI', {
       configurable: true,
       value: {
         invoke: vi.fn(async (channel: string) => {
@@ -232,7 +232,7 @@ describe('workflow launch language seams', () => {
         waitingAfterStepIndex: -1,
       })
       setActiveProjectSessionContext(projectSession)
-      Object.defineProperty(window, 'yauWriterAPI', {
+      Object.defineProperty(window, 'leekWriterAPI', {
         configurable: true,
         value: {
           invoke: vi.fn(async (channel: string, ...args: unknown[]) => {

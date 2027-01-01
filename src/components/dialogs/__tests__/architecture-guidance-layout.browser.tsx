@@ -28,7 +28,7 @@ beforeEach(() => {
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
-  Object.defineProperty(window, 'yauWriterAPI', {
+  Object.defineProperty(window, 'leekWriterAPI', {
     configurable: true,
     value: { invoke: vi.fn(async () => ({})) },
   })
@@ -38,7 +38,7 @@ afterEach(async () => {
   await act(async () => root.unmount())
   container.remove()
   useProjectStore.setState({ currentProject: null })
-  Reflect.deleteProperty(window, 'yauWriterAPI')
+  Reflect.deleteProperty(window, 'leekWriterAPI')
 })
 
 it.each([

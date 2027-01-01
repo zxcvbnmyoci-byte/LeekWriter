@@ -35,7 +35,7 @@ function definition(
 beforeEach(() => {
   // 工作流夹具显式提供桌面桥接；未知调用仍拒绝，避免掩盖真实 IPC 缺失。
   vi.stubGlobal('window', {
-    yauWriterAPI: {
+    leekWriterAPI: {
       invoke: vi.fn(async (channel: string) => {
         if (channel === 'skills:list-user') return []
         if (channel === 'fs:check-exists') return false

@@ -38,7 +38,7 @@ beforeEach(() => {
   useProjectStore.setState({ currentProject: project })
   setActiveProjectSessionContext({ projectId: project.id, projectPath: project.path, leaseId: project.sessionLease! })
   invoke = vi.fn().mockResolvedValue({ grantId: 'export-grant', displayName: '导出目录' })
-  Object.defineProperty(window, 'yauWriterAPI', {
+  Object.defineProperty(window, 'leekWriterAPI', {
     configurable: true,
     value: { invoke, on: vi.fn(() => () => {}), once: vi.fn(), send: vi.fn() },
   })
@@ -50,7 +50,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   container.remove()
-  Reflect.deleteProperty(window, 'yauWriterAPI')
+  Reflect.deleteProperty(window, 'leekWriterAPI')
   setActiveProjectSessionContext(null)
   useProjectStore.setState({ currentProject: null })
   useWorkflowStore.setState(originalWorkflow)

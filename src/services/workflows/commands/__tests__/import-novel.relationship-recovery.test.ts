@@ -115,7 +115,7 @@ function stubIpcInvoke(handler: (channel: string, ...args: unknown[]) => unknown
         : handler(channel, ...args),
   ))
   vi.stubGlobal('window', {
-    yauWriterAPI: {
+    leekWriterAPI: {
       invoke,
       on: vi.fn(),
       once: vi.fn(),

@@ -49,7 +49,7 @@ function arrangeOutlineRejectedAtChapter7(rejection: string, lastChapterDone = f
     if (channel === 'fs:write-file' || channel === 'fs:write-json') return { success: true }
     throw new Error(`unexpected IPC ${channel}`)
   })
-  vi.stubGlobal('window', { yauWriterAPI: { invoke, on: vi.fn(() => () => {}), once: vi.fn(), send: vi.fn() } })
+  vi.stubGlobal('window', { leekWriterAPI: { invoke, on: vi.fn(() => () => {}), once: vi.fn(), send: vi.fn() } })
   const command = new GeneratePlotArchitectureCommand(['synopsis'], { expectedProjectPath: projectSession.projectPath, novelConfig }, undefined,
     { synopsisRange: { from: 6, to: 10 } })
   const context = { runId: 'architecture-run', projectPath: projectSession.projectPath, projectSession,

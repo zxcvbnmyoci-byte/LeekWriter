@@ -1,6 +1,6 @@
 use rusqlite::Connection;
 
-pub const CURRENT_SCHEMA_VERSION: i64 = 14;
+pub const CURRENT_SCHEMA_VERSION: i64 = 15;
 
 fn has_table_or_view(conn: &Connection, name: &str) -> bool {
     conn.query_row(
@@ -27,15 +27,20 @@ fn has_column(conn: &Connection, table: &str, col: &str) -> bool {
     false
 }
 
-/// 初始化全新作品库到与 Electron 版完全兼容的 Schema v14，或幂等补齐旧库缺表/缺列。
-pub fn ensure_schema_v14(conn: &Connection) -> Result<(), String> {
+/// 初始化作品库或从旧版升级，v15 支持六份独立创作草稿。
+pub fn ensure_schema(conn: &Connection) -> Result<(), String> {
     let is_fresh = !has_table_or_view(conn, "project_core");
     if is_fresh {
         conn.execute_batch(FRESH_SCHEMA_V14_SQL)
             .map_err(|e| format!("SCHEMA_INIT_FAILED: {e}"))?;
         conn.execute_batch(ADDITIVE_TABLES_SQL)
             .map_err(|e| format!("SCHEMA_ADDITIVE_INIT_FAILED: {e}"))?;
-        let _ = conn.execute("INSERT OR IGNORE INTO project_core (id) VALUES ('main')", []);
+        conn.execute_batch(VARIANT_TABLES)
+            .map_err(|e| e.to_string())?;
+        let _ = conn.execute(
+            "INSERT OR IGNORE INTO project_core (id) VALUES ('main')",
+            [],
+        );
         conn.pragma_update(None, "user_version", CURRENT_SCHEMA_VERSION)
             .map_err(|e| e.to_string())?;
         return Ok(());
@@ -67,6 +72,7 @@ pub fn ensure_schema_v14(conn: &Connection) -> Result<(), String> {
 
     conn.execute_batch(ADDITIVE_TABLES_SQL)
         .map_err(|e| format!("SCHEMA_UPGRADE_FAILED: {e}"))?;
+    upgrade_variant_tables(conn)?;
     if !has_column(conn, "draft_annotations", "before_text") {
         let _ = conn.execute(
             "ALTER TABLE draft_annotations ADD COLUMN before_text TEXT NOT NULL DEFAULT ''",
@@ -107,7 +113,10 @@ pub fn ensure_schema_v14(conn: &Connection) -> Result<(), String> {
             );
         }
     }
-    let _ = conn.execute("INSERT OR IGNORE INTO project_core (id) VALUES ('main')", []);
+    let _ = conn.execute(
+        "INSERT OR IGNORE INTO project_core (id) VALUES ('main')",
+        [],
+    );
 
     // 仅在核心 v14 表与视图结构完整时才提升 user_version，
     // 防止尚未完成 Electron M00-M13 迁移的旧库被错误标为 v14 而跳过历史迁移。
@@ -136,9 +145,61 @@ pub fn ensure_schema_v14(conn: &Connection) -> Result<(), String> {
         .pragma_query_value(None, "user_version", |row| row.get(0))
         .unwrap_or(0);
     if has_full_v14_layout && current_ver < CURRENT_SCHEMA_VERSION {
-        let _ = conn.pragma_update(None, "user_version", CURRENT_SCHEMA_VERSION);
+        conn.pragma_update(None, "user_version", CURRENT_SCHEMA_VERSION)
+            .map_err(|e| e.to_string())?;
     }
     Ok(())
+}
+
+const VARIANT_TABLES: &str = r#"
+CREATE TABLE IF NOT EXISTS creative_variants (
+  kind TEXT NOT NULL CHECK(kind IN ('outline', 'blueprint', 'draft')),
+  scope_key TEXT NOT NULL,
+  slot INTEGER NOT NULL CHECK(slot IN (1, 2, 3, 4, 5, 6)),
+  title TEXT NOT NULL DEFAULT '',
+  content TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (kind, scope_key, slot)
+);
+
+CREATE TABLE IF NOT EXISTS creative_variant_finalizations (
+  kind TEXT NOT NULL CHECK(kind IN ('outline', 'blueprint', 'draft')),
+  scope_key TEXT NOT NULL,
+  source_slot INTEGER CHECK(source_slot IS NULL OR source_slot IN (1, 2, 3, 4, 5, 6)),
+  title TEXT NOT NULL DEFAULT '',
+  content TEXT NOT NULL DEFAULT '',
+  finalized_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (kind, scope_key)
+);
+"#;
+
+// SQLite cannot widen CHECK constraints in place. Keep both old tables until
+// their contents, including each final's source slot, have been copied together.
+fn upgrade_variant_tables(conn: &Connection) -> Result<(), String> {
+    let migrate = || -> rusqlite::Result<()> {
+        let tx = conn.unchecked_transaction()?;
+        tx.execute_batch(VARIANT_TABLES)?;
+        let old: bool = tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table'
+             AND name IN ('creative_variants','creative_variant_finalizations')
+             AND replace(sql,' ','') NOT LIKE '%slotIN(1,2,3,4,5,6)%')",
+            [],
+            |r| r.get(0),
+        )?;
+        if old {
+            tx.execute_batch(
+                "ALTER TABLE creative_variants RENAME TO old_variants_v14;
+                ALTER TABLE creative_variant_finalizations RENAME TO old_finals_v14;",
+            )?;
+            tx.execute_batch(VARIANT_TABLES)?;
+            tx.execute_batch("INSERT INTO creative_variants SELECT kind,scope_key,slot,title,content,updated_at FROM old_variants_v14;
+                INSERT INTO creative_variant_finalizations SELECT kind,scope_key,source_slot,title,content,finalized_at FROM old_finals_v14;
+                DROP TABLE old_variants_v14;
+                DROP TABLE old_finals_v14;")?;
+        }
+        tx.commit()
+    };
+    migrate().map_err(|e| format!("VARIANT_MIGRATION_FAILED: {e}"))
 }
 
 const ADDITIVE_TABLES_SQL: &str = r#"
@@ -162,25 +223,7 @@ CREATE TABLE IF NOT EXISTS legacy_attachments (
   data BLOB NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS creative_variants (
-  kind TEXT NOT NULL CHECK(kind IN ('outline', 'blueprint', 'draft')),
-  scope_key TEXT NOT NULL,
-  slot INTEGER NOT NULL CHECK(slot IN (1, 2, 3, 4)),
-  title TEXT NOT NULL DEFAULT '',
-  content TEXT NOT NULL DEFAULT '',
-  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-  PRIMARY KEY (kind, scope_key, slot)
-);
 
-CREATE TABLE IF NOT EXISTS creative_variant_finalizations (
-  kind TEXT NOT NULL CHECK(kind IN ('outline', 'blueprint', 'draft')),
-  scope_key TEXT NOT NULL,
-  source_slot INTEGER CHECK(source_slot IS NULL OR source_slot IN (1, 2, 3, 4)),
-  title TEXT NOT NULL DEFAULT '',
-  content TEXT NOT NULL DEFAULT '',
-  finalized_at TEXT NOT NULL DEFAULT (datetime('now')),
-  PRIMARY KEY (kind, scope_key)
-);
 
 CREATE TABLE IF NOT EXISTS knowledge_documents (
   id TEXT PRIMARY KEY,
@@ -575,25 +618,7 @@ CREATE TABLE IF NOT EXISTS reviews (
   created_at TEXT DEFAULT (datetime('now'))
 );
 
-CREATE TABLE IF NOT EXISTS creative_variants (
-  kind TEXT NOT NULL CHECK(kind IN ('outline', 'blueprint', 'draft')),
-  scope_key TEXT NOT NULL,
-  slot INTEGER NOT NULL CHECK(slot IN (1, 2, 3, 4)),
-  title TEXT NOT NULL DEFAULT '',
-  content TEXT NOT NULL DEFAULT '',
-  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-  PRIMARY KEY (kind, scope_key, slot)
-);
 
-CREATE TABLE IF NOT EXISTS creative_variant_finalizations (
-  kind TEXT NOT NULL CHECK(kind IN ('outline', 'blueprint', 'draft')),
-  scope_key TEXT NOT NULL,
-  source_slot INTEGER CHECK(source_slot IS NULL OR source_slot IN (1, 2, 3, 4)),
-  title TEXT NOT NULL DEFAULT '',
-  content TEXT NOT NULL DEFAULT '',
-  finalized_at TEXT NOT NULL DEFAULT (datetime('now')),
-  PRIMARY KEY (kind, scope_key)
-);
 
 CREATE TABLE IF NOT EXISTS consistency_exemptions (
   exemption_id INTEGER PRIMARY KEY,
@@ -685,3 +710,48 @@ CREATE TABLE IF NOT EXISTS llm_calls (
   created_at TEXT DEFAULT (datetime('now'))
 );
 "#;
+
+#[test]
+fn four_slot_book_preserves_candidates_and_final_when_upgraded() {
+    let db = Connection::open_in_memory().unwrap();
+    ensure_schema(&db).unwrap();
+    db.execute_batch("DROP TABLE creative_variants; DROP TABLE creative_variant_finalizations; PRAGMA user_version=14;").unwrap();
+    db.execute_batch(&VARIANT_TABLES.replace("1, 2, 3, 4, 5, 6", "1, 2, 3, 4"))
+        .unwrap();
+    for slot in 1..=4 {
+        db.execute("INSERT INTO creative_variants(kind,scope_key,slot,content) VALUES('outline','book',?1,?2)",rusqlite::params![slot,format!("草稿{slot}")]).unwrap();
+    }
+    db.execute_batch("INSERT INTO creative_variant_finalizations(kind,scope_key,source_slot,content) VALUES('outline','book',4,'原定稿');").unwrap();
+    assert!(db
+        .execute_batch(
+            "INSERT INTO creative_variants(kind,scope_key,slot) VALUES('outline','book',5);"
+        )
+        .is_err());
+    ensure_schema(&db).unwrap();
+    for slot in 5..=6 {
+        crate::handlers::db_core::save_creative_variant_slot(
+            &db,
+            "outline",
+            "book",
+            slot,
+            "",
+            &format!("草稿{slot}"),
+        )
+        .unwrap();
+    }
+    ensure_schema(&db).unwrap();
+    let group = crate::handlers::db_core::get_creative_variant_group(&db, "outline", "book");
+    for slot in 1..=6 {
+        assert_eq!(
+            group["slots"][slot.to_string()]["content"],
+            format!("草稿{slot}")
+        );
+    }
+    assert_eq!(group["finalization"]["sourceSlot"], 4);
+    assert_eq!(group["finalization"]["content"], "原定稿");
+    db.execute_batch("UPDATE creative_variant_finalizations SET source_slot=6")
+        .unwrap();
+    assert!(db
+        .execute_batch("UPDATE creative_variant_finalizations SET source_slot=7")
+        .is_err());
+}

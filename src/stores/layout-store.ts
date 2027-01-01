@@ -4,7 +4,7 @@ import { create } from 'zustand'
 export type SidebarView = 'home' | 'project'
 
 /** 设置页的分区（UI 仅展示外观、MCP、备份、同步与关于；保留旧类型联合以兼容历史测试与路由）。 */
-export type SettingsSection = 'appearance' | 'llm' | 'yauwriter-mcp' | 'embedding' | 'stage-models' | 'proxy' | 'prompts' | 'skills' | 'backup' | 'nutstore' | 'about'
+export type SettingsSection = 'appearance' | 'llm' | 'leekwriter-mcp' | 'embedding' | 'stage-models' | 'proxy' | 'prompts' | 'skills' | 'backup' | 'nutstore' | 'about'
 
 /** 写作此章的参数（取自蓝图），章号由 chapter 意图给出。 */
 export type ChapterWritePrefill = {

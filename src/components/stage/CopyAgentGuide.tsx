@@ -9,14 +9,18 @@ import zhGuide from './agent-guide.zh-CN.md?raw'
 import enGuide from './agent-guide.en-US.md?raw'
 
 function guide(config: string, text: (zh: string, en: string) => string) {
-  const { yauwriter } = JSON.parse(config).mcpServers
-  const endpoint = 'http://127.0.0.1:' + (yauwriter.env?.YAUWRITER_MCP_PORT ?? 43129) + '/mcp'
-  // Localize the instructions only. Converting characters in a native path can break the executable.
-  return [
-    text(zhGuide, enGuide).trimEnd(),
-    text('以下为 stdio 配置。程序自动处理认证并转发到', 'The stdio bridge handles authentication and forwards requests to') + ' ' + endpoint,
-    '```json\n' + config + '\n```',
-  ].join('\n\n')
+  const server = JSON.parse(config)?.mcpServers?.leekwriter
+  const command = server?.command
+  const port = server?.env?.LEEKWRITER_MCP_PORT
+  if (typeof command !== 'string' || !/^(?:\/|[a-z]:[\\/]|\\\\).+/iu.test(command)
+      || !Array.isArray(server.args) || server.args.length !== 1 || server.args[0] !== '--mcp-stdio'
+      || typeof port !== 'string' || !/^\d{4,5}$/u.test(port) || Number(port) < 1024 || Number(port) > 65535) {
+    throw new Error('Invalid LeekWriter stdio configuration')
+  }
+  // Only copy the fields needed by the bridge. Never localize the command or include credentials.
+  const safeConfig = { mcpServers: { leekwriter: { command, args: server.args, env: { LEEKWRITER_MCP_PORT: port } } } }
+  const block = '```json\n' + JSON.stringify(safeConfig, null, 2) + '\n```'
+  return text(zhGuide, enGuide).trimEnd().replace('<!-- MCP_CONFIG -->', () => block)
 }
 
 export default function CopyAgentGuide({ compact = false }: { compact?: boolean }) {
@@ -32,7 +36,7 @@ export default function CopyAgentGuide({ compact = false }: { compact?: boolean 
 
   async function copy() {
     try {
-      const config = await ipc.invoke('yauwriter-mcp:config')
+      const config = await ipc.invoke('leekwriter-mcp:config')
       await navigator.clipboard.writeText(guide(config, text))
       setNotice({ copied: true })
     } catch {

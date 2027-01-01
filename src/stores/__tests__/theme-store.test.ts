@@ -30,6 +30,22 @@ async function stores() {
 }
 describe('theme projection through the single appearance writer', () => {
   beforeEach(() => { vi.resetModules(); installDomStubs() })
+  it('imports preferences and unmigrated writing notes without changing old records', async () => {
+    const { INITIAL_APPEARANCE, serializeAppearanceProfile } = await import('../../shared/appearance-profile')
+    const raw = serializeAppearanceProfile({ ...INITIAL_APPEARANCE, colorTheme: 'dark' })
+    localStorage.setItem('yauwriter-appearance-v3', raw)
+    const notes = JSON.stringify({ notes: [{ projectKey: 'novel', content: '开场' }] })
+    localStorage.setItem('pagekin.writer-assistant.v1', notes)
+    const { bootstrap } = await stores()
+    expect(await bootstrap()).toBe(true)
+    expect(localStorage.getItem(APPEARANCE_STORAGE_KEY)).toBe(raw)
+    expect(localStorage.getItem('yauwriter-appearance-v3')).toBe(raw)
+    const { useWriterAssistantStore } = await import('../writer-assistant-store')
+    expect(useWriterAssistantStore.getState().notes).toEqual(JSON.parse(notes).notes)
+    useWriterAssistantStore.getState().clearProjectNotes('novel')
+    expect(JSON.parse(localStorage.getItem('leekwriter.writer-assistant.v1')!).notes).toEqual([])
+    expect(localStorage.getItem('pagekin.writer-assistant.v1')).toBe(notes)
+  })
   it('does not hydrate or write defaults before main readiness', async () => {
     const { theme } = await stores()
     theme.getState().initTheme()

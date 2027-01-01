@@ -7,7 +7,7 @@ import { refreshStageWork } from '../use-stage-work'
 import CreativeVariantsWorkbench from '../../writer/CreativeVariantsWorkbench'
 
 /**
- * 故事架构与大纲阶段：专注「大纲定稿 + 大纲 1–4」对比精选与定稿。
+ * 故事架构与大纲阶段：专注「大纲定稿 + 大纲 1–6」对比精选与定稿。
  * 故事前提与世界观详设已统一合并至「作品设定」，角色名单在左侧「大纲蓝图 → 角色名单与关系」。
  */
 export default function StageArchitecture({ projectKey }: { projectKey: string }) {
@@ -31,7 +31,7 @@ export default function StageArchitecture({ projectKey }: { projectKey: string }
         <header className="arch-header">
           <p className="arch-eyebrow">{text('蓝图大纲', 'Story plan')}</p>
           <h1 className="arch-title">{text('大纲构架', 'Outline structure')}</h1>
-          <p className="arch-lede">{text('可以直接写正文，随时回来补大纲。你和 Agent 最多可以保留四套备选方案。', 'Start writing whenever you like. You and your Agent can keep up to four outline options here.')}</p>
+          <p className="arch-lede">{text('可以直接写正文，随时回来补大纲。你和 Agent 最多可以保留六套备选方案。', 'Start writing whenever you like. You and your Agent can keep up to six outline options here.')}</p>
         </header>
 
         <CreativeVariantsWorkbench

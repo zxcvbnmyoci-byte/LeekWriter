@@ -13,15 +13,15 @@ import type {
 } from '../shared/ipc-channels'
 import type { ProjectSessionContext } from '../shared/ipc-channels'
 import { getActiveProjectSessionContext } from '../shared/project-session-context'
-import type { YauWriterAPI } from '../shared/desktop-api'
+import type { LeekWriterAPI } from '../shared/desktop-api'
 
 /** 获取唯一桌面接口；旧接口不是新运行时的写入后备通道。 */
-function getAPI(): YauWriterAPI {
-  const api = typeof window === 'undefined' ? undefined : window.yauWriterAPI
+function getAPI(): LeekWriterAPI {
+  const api = typeof window === 'undefined' ? undefined : window.leekWriterAPI
   if (!api) {
-    // i18n-exempt: 只在 Electron 以外（单元测试、纯浏览器调试）出现，作者用的桌面应用总有 yauWriterAPI
-    // i18n-exempt: 只在 Electron 以外（单元测试、纯浏览器调试）出现，作者用的桌面应用总有 yauWriterAPI
-    throw new Error('桌面接口 yauWriterAPI 未就绪，请重新启动应用')
+    // i18n-exempt: 只在 Electron 以外（单元测试、纯浏览器调试）出现，作者用的桌面应用总有 leekWriterAPI
+    // i18n-exempt: 只在 Electron 以外（单元测试、纯浏览器调试）出现，作者用的桌面应用总有 leekWriterAPI
+    throw new Error('桌面接口 leekWriterAPI 未就绪，请重新启动应用')
   }
   return api
 }
@@ -131,7 +131,7 @@ export const ipc = {
   /** 是否在 Electron 环境中 */
   get isElectron(): boolean {
     return typeof window !== 'undefined'
-      && !!window.yauWriterAPI
+      && !!window.leekWriterAPI
   },
 
   /** 设置窗口缩放级别 */

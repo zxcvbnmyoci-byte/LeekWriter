@@ -139,7 +139,7 @@ export default function StageShell({ theme }: { theme: Theme }) {
       { id: 'import-txt', disabled: !canImport, label: text('导入 TXT / Markdown…', 'Import TXT / Markdown…'), onSelect: () => useLayoutStore.getState().openImportNovel() },
       { id: 'export', label: text('导出作品…', 'Export…'), onSelect: () => useLayoutStore.getState().openExport() },
       { id: 'backup', label: text('项目备份', 'Project backup'), onSelect: () => navigate({ kind: 'settings', section: 'backup' }) },
-      { id: 'mcp', label: text('Agent MCP 设置', 'Agent MCP settings'), onSelect: () => navigate({ kind: 'settings', section: 'yauwriter-mcp' }) },
+      { id: 'mcp', label: text('Agent MCP 设置', 'Agent MCP settings'), onSelect: () => navigate({ kind: 'settings', section: 'leekwriter-mcp' }) },
     ] },
     { id: 'danger', tone: 'danger', items: [
       { id: 'clear', label: text('清空作品内容…', 'Clear book content…'), onSelect: () => setClearFor(openedWork(useProjectStore.getState().currentProject)) },
@@ -185,7 +185,7 @@ export default function StageShell({ theme }: { theme: Theme }) {
         paletteItem('action', { id: 'backup', label: text('项目备份', 'Project backup'), run: () => navigate({ kind: 'settings', section: 'backup' }) }),
       ] : []),
       ...(hasProject && !library ? [paletteItem('action', { id: 'focus', label: text('沉浸写作', 'Focus mode'), run: toggleFocus })] : []),
-      paletteItem('action', { id: 'mcp', label: text('Agent MCP 设置', 'Agent MCP settings'), keywords: 'mcp agent', run: () => navigate({ kind: 'settings', section: 'yauwriter-mcp' }) }),
+      paletteItem('action', { id: 'mcp', label: text('Agent MCP 设置', 'Agent MCP settings'), keywords: 'mcp agent', run: () => navigate({ kind: 'settings', section: 'leekwriter-mcp' }) }),
       paletteItem('action', { id: 'settings', label: text('设置', 'Settings'), run: () => navigate({ kind: 'settings', section: 'appearance' }) }),
     ]
     return [...go, ...chapters, ...references, ...actions, ...(library ? books : [])]

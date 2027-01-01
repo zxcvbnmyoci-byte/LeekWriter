@@ -45,7 +45,7 @@ it('keeps the import ordinal when budget preflight rejects before a physical rec
     if (channel === 'import-generation:read') return { view, modelId: 'model', frozenContext: {} }
     throw new Error('TASK_BUDGET_SCOPE_SPLIT_REQUIRED:1')
   })
-  vi.stubGlobal('window', { yauWriterAPI: { invoke } })
+  vi.stubGlobal('window', { leekWriterAPI: { invoke } })
   const transport = { read: vi.fn(async () => view), subscribe: vi.fn(() => () => {}) } as unknown as ReturnType<typeof createMainGenerationTransport>
   const context: WorkflowContext = { runId: 'workflow', projectPath: session.projectPath, projectSession: session,
     generationModelId: 'model', writingLanguage: 'zh-CN', uiLocale: 'zh-CN', interfaceLocale: shown('zh-CN'), data: {}, cancelled: false }

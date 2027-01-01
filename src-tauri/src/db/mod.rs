@@ -62,7 +62,7 @@ fn configure_project(conn: Connection, single: bool) -> Result<Connection, Strin
         .map_err(|e| e.to_string())?;
     conn.pragma_update(None, "foreign_keys", "ON").ok();
     conn.pragma_update(None, "busy_timeout", 5000).ok();
-    schema::ensure_schema_v14(&conn)?;
+    schema::ensure_schema(&conn)?;
     if single {
         conn.execute(
             "INSERT OR IGNORE INTO book_identity VALUES(1,?1)",

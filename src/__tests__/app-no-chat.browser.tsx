@@ -44,7 +44,7 @@ function reply(channel: string): unknown {
 beforeEach(() => {
   configLocale = 'zh-CN'
   invoke = vi.fn(async (channel: string) => reply(channel))
-  Object.defineProperty(window, 'yauWriterAPI', { configurable: true, value: { invoke, on: () => () => {}, once: () => {}, send: () => {} } })
+  Object.defineProperty(window, 'leekWriterAPI', { configurable: true, value: { invoke, on: () => () => {}, once: () => {}, send: () => {} } })
   useProjectStore.setState({ currentProject: project })
   setActiveProjectSessionContext(session)
   useLayoutStore.setState({ sidebarView: 'project' })
@@ -61,7 +61,7 @@ afterEach(async () => {
   setActiveProjectSessionContext(null)
   for (const restore of restores) restore()
   vi.restoreAllMocks()
-  delete window.yauWriterAPI
+  delete window.leekWriterAPI
 })
 
 describe('应用里没有 AI 聊天', () => {

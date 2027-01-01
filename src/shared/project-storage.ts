@@ -6,8 +6,8 @@ export const MIGRATION_IDS = ['M00', 'M01', 'M02', 'M03', 'M04', 'M05', 'M06', '
 export type MigrationId = typeof MIGRATION_IDS[number]
 export const PROJECT_MIGRATION_JOURNAL = '.ai-novel-migration/journal.json'
 export const STORAGE_ENVIRONMENT = {
-  legacySource: 'YAUWRITER_LEGACY_SOURCE_HOME', legacySourceCompatibility: 'YAUWRITER_VELA_HOME',
-  canonicalTarget: 'YAUWRITER_APP_DATA_HOME',
+  legacySource: 'LEEKWRITER_LEGACY_SOURCE_HOME', legacySourceCompatibility: 'LEEKWRITER_VELA_HOME',
+  canonicalTarget: 'LEEKWRITER_APP_DATA_HOME',
 } as const
 export type MigrationPhysicalPhase = 'prepared' | 'verified' | 'legacy-isolated' | 'target-installed' | 'switched'
 export interface StorageRootProof {

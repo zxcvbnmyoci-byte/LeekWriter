@@ -466,7 +466,7 @@ export function useDraftActions({ tabId, filePath, content, projectKey }: DraftT
   }
 
   /** 定稿：冻结标签里可见的正文（含未保存的修改）作为提交快照。 */
-  const finalize = async () => {
+  const finalize = async (expectedBody?: string) => {
     const projectSession = captureProjectSession(currentProject)
     if (!canFinalize || !currentProject || !meta || !projectSession || !isProjectSessionPath(projectSession, projectKey)) return
     try {
@@ -478,6 +478,7 @@ export function useDraftActions({ tabId, filePath, content, projectKey }: DraftT
       if (!targetTab) {
         throw new Error(text('当前草稿或项目会话已失效，无法冻结定稿内容', 'The draft or project session is no longer available.'))
       }
+      if (expectedBody !== undefined && (targetTab.content !== expectedBody || useEditorStore.getState().activeTabId !== tabId)) return
       const snapshot = captureFinalizationSnapshot({
         tab: {
           ...targetTab,

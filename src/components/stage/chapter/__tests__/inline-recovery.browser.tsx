@@ -149,7 +149,7 @@ afterEach(async () => {
   vi.restoreAllMocks()
   await act(async () => root?.unmount())
   host?.remove()
-  Reflect.deleteProperty(window, 'yauWriterAPI')
+  Reflect.deleteProperty(window, 'leekWriterAPI')
   setActiveProjectSessionContext(null)
   useEditorStore.setState(original.editor, true)
   useProjectStore.setState(original.project, true)

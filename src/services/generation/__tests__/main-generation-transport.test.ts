@@ -15,7 +15,7 @@ function fixture() {
   const unsubscribe = vi.fn()
   const invoke = vi.fn(async (channel: string) => channel === 'generation:list' ? [structuredClone(view)] : channel === 'generation:execute' ? { outcome: { status: 'incomplete', finishReason: 'unknown' }, run: structuredClone(view) } : structuredClone(view))
   const on = vi.fn((channel, callback) => { if (channel === 'generation:reasoning') reasoningListener = callback; else listener = callback; return unsubscribe })
-  vi.stubGlobal('window', { yauWriterAPI: { invoke, on } })
+  vi.stubGlobal('window', { leekWriterAPI: { invoke, on } })
   const capture = vi.fn(() => active)
   const transport = createMainGenerationTransport(capture)
   return { transport, invoke, on, unsubscribe, capture, activate: (next: ProjectSessionContext | null) => { active = next }, emit: (value: MainGenerationSnapshot) => listener(value), emitReasoning: (value: MainGenerationReasoningEvent) => reasoningListener(value) }

@@ -3,14 +3,14 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { useLocaleStore } from '../stores/locale-store'
 
 afterEach(() => {
-  Reflect.deleteProperty(window, 'yauWriterAPI')
+  Reflect.deleteProperty(window, 'leekWriterAPI')
   document.documentElement.lang = ''
 })
 
 it('starts in Chinese when the saved config has no locale, whatever language the runner system uses', async () => {
   // 与 App 挂载时一样：config 里没有 locale，语言初始化退回浏览器的 navigator.language。
   const invoke = vi.fn(async () => ({}))
-  Object.defineProperty(window, 'yauWriterAPI', { configurable: true, value: { invoke, on: () => () => undefined, once: () => undefined, send: () => undefined } })
+  Object.defineProperty(window, 'leekWriterAPI', { configurable: true, value: { invoke, on: () => () => undefined, once: () => undefined, send: () => undefined } })
 
   await useLocaleStore.getState().init()
 

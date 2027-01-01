@@ -27,7 +27,7 @@ it('从 TXT 预览到导言编辑均不占用第一章，后续章沿用原稿�
     throw new Error(channel)
   })
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  vi.stubGlobal('yauWriterAPI', { invoke })
+  vi.stubGlobal('leekWriterAPI', { invoke })
   setActiveProjectSessionContext(session)
   useProjectStore.setState({ currentProject: {
     id: session.projectId, path: session.projectPath, name: '试读', sessionLease: session.leaseId,

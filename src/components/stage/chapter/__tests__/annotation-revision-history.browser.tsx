@@ -22,7 +22,7 @@ const entries = [
 beforeEach(() => {
   host = document.createElement('div'); document.body.append(host); root = createRoot(host)
   useProjectStore.setState({ currentProject: { id: 'history-project', sessionLease: 'history-epoch', path: 'C:/合成批注', novelConfig: {} } as never })
-  Object.defineProperty(window, 'yauWriterAPI', { configurable: true, value: {
+  Object.defineProperty(window, 'leekWriterAPI', { configurable: true, value: {
     invoke: vi.fn(async (channel: string) => {
       if (channel === 'db:annotation-history-list') return entries
       throw new Error(`Unexpected IPC channel: ${channel}`)
@@ -33,7 +33,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount()); host.remove()
   useProjectStore.setState({ currentProject: null })
-  Reflect.deleteProperty(window, 'yauWriterAPI')
+  Reflect.deleteProperty(window, 'leekWriterAPI')
 })
 
 it('列出批注历史，父组件重渲染时不重算整章差异', async () => {
@@ -85,7 +85,7 @@ it('英文批注历史同样不出双标点', async () => {
 })
 
 it('批注历史读取失败时说明并给「重试」，重试读到后列出历史', async () => {
-  const invoke = vi.mocked((window as unknown as { yauWriterAPI: { invoke: (channel: string) => Promise<unknown> } }).yauWriterAPI.invoke)
+  const invoke = vi.mocked((window as unknown as { leekWriterAPI: { invoke: (channel: string) => Promise<unknown> } }).leekWriterAPI.invoke)
   invoke.mockRejectedValueOnce(new Error('Error: SQLITE_BUSY'))
   await act(async () => root.render(<AnnotationRevisionHistory draftId={7} projectKey="C:/合成批注" refresh={0} />))
   await expect.element(page.getByText('正文不受影响，批注历史没读出来。')).toBeVisible()
@@ -97,7 +97,7 @@ it('批注历史读取失败时说明并给「重试」，重试读到后列出�
 })
 
 it('没有批注历史时不显示任何内容', async () => {
-  const invoke = vi.mocked((window as unknown as { yauWriterAPI: { invoke: (channel: string) => Promise<unknown> } }).yauWriterAPI.invoke)
+  const invoke = vi.mocked((window as unknown as { leekWriterAPI: { invoke: (channel: string) => Promise<unknown> } }).leekWriterAPI.invoke)
   invoke.mockResolvedValueOnce([])
   await act(async () => root.render(<AnnotationRevisionHistory draftId={7} projectKey="C:/合成批注" refresh={0} />))
   await vi.waitFor(() => expect(invoke).toHaveBeenCalled())

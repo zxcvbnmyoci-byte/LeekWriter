@@ -41,7 +41,7 @@ beforeEach(async () => {
     if (channel === 'update:get-state') return UPDATE
     return channel.endsWith('-list') || channel.endsWith('get-all') ? [] : undefined
   })
-  Object.defineProperty(window, 'yauWriterAPI', { configurable: true, value: { invoke, on: () => () => undefined } })
+  Object.defineProperty(window, 'leekWriterAPI', { configurable: true, value: { invoke, on: () => () => undefined } })
   useLocaleStore.setState({ locale: 'zh-CN' })
   useLLMStore.setState({ loaded: true, models: [], defaultModelId: null })
   useEditorStore.setState({ tabs: [], activeTabId: null })
@@ -58,7 +58,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => root?.unmount())
   host?.remove()
-  Reflect.deleteProperty(window, 'yauWriterAPI')
+  Reflect.deleteProperty(window, 'leekWriterAPI')
   for (const restore of restores) restore()
   vi.restoreAllMocks()
 })

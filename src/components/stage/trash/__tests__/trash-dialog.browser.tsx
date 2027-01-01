@@ -94,7 +94,7 @@ beforeEach(async () => {
     if (channel === 'db:draft-list-all') return []
     throw new Error(`unexpected IPC ${channel}`)
   })
-  Object.defineProperty(window, 'yauWriterAPI', {
+  Object.defineProperty(window, 'leekWriterAPI', {
     configurable: true,
     value: { invoke, on: vi.fn(() => () => {}), once: vi.fn(), send: vi.fn(), setZoomLevel: vi.fn(), setZoomFactor: vi.fn(), getZoomLevel: vi.fn(() => 0) },
   })
@@ -106,7 +106,7 @@ afterEach(async () => {
   host?.remove()
   root = undefined
   host = undefined
-  Reflect.deleteProperty(window, 'yauWriterAPI')
+  Reflect.deleteProperty(window, 'leekWriterAPI')
   setActiveProjectSessionContext(null)
   useProjectStore.setState(originalProject)
 })

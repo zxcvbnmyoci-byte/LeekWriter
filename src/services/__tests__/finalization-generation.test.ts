@@ -9,7 +9,7 @@ const view = { handle, artifacts: [candidate], status: 'completed', ledger: { ph
 const stored = { view, attemptCount: 1, modelId: '原模型', context: { slot }, sourceStatus: 'current' }
 const effect = { success: true, stepKey: 'chapter_notes', chapterNotes: '原要点', factCount: 1, blueprintUpdated: true }
 afterEach(() => vi.unstubAllGlobals())
-function setup(invoke: ReturnType<typeof vi.fn>) { vi.stubGlobal('window', { yauWriterAPI: { invoke, on: () => () => {} } }); return { session, slot, modelId: vi.fn(() => '新模型'), cancelled: () => false } }
+function setup(invoke: ReturnType<typeof vi.fn>) { vi.stubGlobal('window', { leekWriterAPI: { invoke, on: () => () => {} } }); return { session, slot, modelId: vi.fn(() => '新模型'), cancelled: () => false } }
 it('已 ACK effect 只读回放，不解析模型或重做正式写入', async () => {
  const invoke = vi.fn(async () => ({ ...stored, sourceStatus: 'conflict', effect }))
  const options = setup(invoke)

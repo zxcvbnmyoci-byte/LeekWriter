@@ -26,7 +26,7 @@ const COMMAND = IS_MAC ? { metaKey: true } : { ctrlKey: true }
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 type Api = { invoke: (channel: string, ...args: unknown[]) => Promise<unknown>; on: () => () => void }
-const win = window as unknown as { yauWriterAPI?: Api }
+const win = window as unknown as { leekWriterAPI?: Api }
 
 function snapshot<T>(store: StoreApi<T>): () => void {
   const state = store.getState()
@@ -67,7 +67,7 @@ async function key(name: string, target: EventTarget = window, init: KeyboardEve
   await act(async () => { target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init })) })
 }
 beforeEach(() => {
-  win.yauWriterAPI = {
+  win.leekWriterAPI = {
     invoke: async channel => channel === 'config:get' ? {} : channel === 'update:get-state' ? { status: 'disabled', currentVersion: '1.2.2', isReminderDeferred: false }
       : channel === 'cloud-backup:nutstore-accounts' ? { success: true, accounts: [] }
       : channel === 'llm:list-models' ? useLLMStore.getState().models : undefined,
@@ -81,7 +81,7 @@ afterEach(async () => {
   host?.remove()
   root = undefined
   host = undefined
-  delete win.yauWriterAPI
+  delete win.leekWriterAPI
   setActiveProjectSessionContext(null)
   for (const restore of restores) restore()
   document.documentElement.lang = PAGE_LANG
@@ -110,9 +110,9 @@ describe('设置页', () => {
   })
 
   it('复制结果居中显示两秒，重复点击时重新计时，失败时提示重试', async () => {
-    const config = JSON.stringify({ mcpServers: { yauwriter: {} } })
-    win.yauWriterAPI!.invoke = async channel => channel === 'yauwriter-mcp:config' ? config : { enabled: false, running: false }
-    useLayoutStore.setState({ settingsSection: 'yauwriter-mcp' })
+    const config = JSON.stringify({ mcpServers: { leekwriter: { command: 'C:\\Program Files\\LeekWriter\\leekwriter.exe', args: ['--mcp-stdio'], env: { LEEKWRITER_MCP_PORT: '43129' } } } })
+    win.leekWriterAPI!.invoke = async channel => channel === 'leekwriter-mcp:config' ? config : { enabled: false, running: false }
+    useLayoutStore.setState({ settingsSection: 'leekwriter-mcp' })
     await mount()
     const clipboard = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined)
     const notice = () => document.querySelector<HTMLElement>('.stage-copy-notice')
@@ -143,23 +143,49 @@ describe('设置页', () => {
     }
   })
 
+  it('拒绝损坏的连接配置，复制时排除其他服务和凭据', async () => {
+    const server = { command: '/Applications/LeekWriter', args: ['--mcp-stdio'], env: { LEEKWRITER_MCP_PORT: '43129', SECRET: 'private' } }
+    let config = ''
+    win.leekWriterAPI!.invoke = async channel => channel === 'leekwriter-mcp:config' ? config : { enabled: false, running: false }
+    useLayoutStore.setState({ settingsSection: 'leekwriter-mcp' })
+    await mount()
+    const clipboard = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined)
+    try {
+      const button = byName('复制给 Agent')
+      for (const change of [{ command: 'leekwriter' }, { args: [] }, { env: { LEEKWRITER_MCP_PORT: '65536' } }]) {
+        config = JSON.stringify({ mcpServers: { leekwriter: { ...server, ...change } } })
+        await click(button)
+        expect(document.querySelector('.stage-copy-notice[role="alert"]')).toBeTruthy()
+        expect(clipboard).not.toHaveBeenCalled()
+      }
+      config = JSON.stringify({ mcpServers: { leekwriter: server, unrelated: {} } })
+      await click(button)
+      expect(clipboard).toHaveBeenCalledTimes(1)
+      expect(clipboard.mock.calls[0][0]).not.toMatch(/unrelated|private|SECRET/u)
+    } finally {
+      clipboard.mockRestore()
+    }
+  })
+
   it('复制本机连接位置和交接规则，只显示一个复制按钮', async () => {
-    const config = JSON.stringify({ mcpServers: { yauwriter: { command: '/Applications/LeekWriter.app/Contents/MacOS/leekwriter', args: ['--mcp-stdio'], env: { YAUWRITER_MCP_PORT: '45678' } } } })
-    win.yauWriterAPI!.invoke = async channel => channel === 'yauwriter-mcp:config' ? config : { enabled: false, running: false }
-    useLayoutStore.setState({ settingsSection: 'yauwriter-mcp' })
+    const config = JSON.stringify({ mcpServers: { leekwriter: { command: '/Applications/LeekWriter.app/Contents/MacOS/leekwriter', args: ['--mcp-stdio'], env: { LEEKWRITER_MCP_PORT: '45678' } } } })
+    win.leekWriterAPI!.invoke = async channel => channel === 'leekwriter-mcp:config' ? config : { enabled: false, running: false }
+    useLayoutStore.setState({ settingsSection: 'leekwriter-mcp' })
     await mount()
     const clipboard = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined)
     try {
       await click(byName('复制给 Agent'))
       expect(document.querySelectorAll('.stage-copy-notice[role="status"]')).toHaveLength(1)
       const guide = clipboard.mock.calls[0][0]
-      for (const term of [config, 'http://127.0.0.1:45678/mcp', 'yauwriter_read_project', 'yauwriter_begin_writing', 'yauwriter_pause_writing', 'yauwriter_finish_writing', 'draftRevision']) expect(guide).toContain(term)
+      expect(guide).not.toContain('http://127.0.0.1')
+      expect(guide.indexOf('```json')).toBeLessThan(guide.indexOf('从零开书'))
+      for (const term of ['只收到这份指南', '无需先打开作品', 'leekwriter_read_project', 'leekwriter_begin_writing', 'leekwriter_pause_writing', 'leekwriter_finish_writing', 'draftRevision']) expect(guide).toContain(term)
       for (const term of [
         '作品设定', '大纲构架', '人物关系', '伏笔安排', '剧情树', '本地资料库',
-        'yauwriter_read_writing_context', 'yauwriter_read_creative_variants', 'yauwriter_read_characters',
-        'yauwriter_read_plot', 'yauwriter_confirm_thread_event', 'currentState.updatedAtChapter',
-        '许愿模式', 'yauwriter_finalize', 'expectedFinalRevision', 'finalizationAccess', 'workingDraft',
-        'finalizedHistory', 'workingHistory', 'nextChapterNumber', 'includeIntroduction', 'assignment', 'laterStateOmitted', 'expectedRevision', 'yauwriter_set_mode', 'allowReplace',
+        'leekwriter_read_writing_context', 'leekwriter_read_creative_variants', 'leekwriter_read_characters',
+        'leekwriter_read_plot', 'leekwriter_confirm_thread_event', 'currentState.updatedAtChapter',
+        '许愿模式', 'leekwriter_create_book', 'draftsOnly', 'allowFinalize', '1–6', 'leekwriter_finalize', 'expectedFinalRevision', 'finalizationAccess', 'workingDraft',
+        'finalizedHistory', 'workingHistory', 'nextChapterNumber', 'includeIntroduction', 'assignment', 'laterStateOmitted', 'expectedRevision', 'leekwriter_set_mode', 'allowReplace',
       ]) expect(guide).toContain(term)
       expect(guide).not.toMatch(/勾选「也允许替换|全托管模式|没有定稿工具|stateEffectiveChapter|new-version|需要 Node\.js/u)
       expect(JSON.parse(guide.split('```json\n')[1].split('\n```')[0])).toEqual(JSON.parse(config))
@@ -170,19 +196,20 @@ describe('设置页', () => {
   })
 
   it.each(['zh-TW', 'en-US'] as const)('复制 %s 指南时保留本机路径原文', async locale => {
-    const config = JSON.stringify({ mcpServers: { yauwriter: { command: '/用户/软件/写作/LeekWriter', args: ['--mcp-stdio'] } } })
-    win.yauWriterAPI!.invoke = async channel => channel === 'yauwriter-mcp:config' ? config : { enabled: false, running: false }
+    const config = JSON.stringify({ mcpServers: { leekwriter: { command: '/用户/软件/写作 $&/LeekWriter', args: ['--mcp-stdio'], env: { LEEKWRITER_MCP_PORT: '43129' } } } })
+    win.leekWriterAPI!.invoke = async channel => channel === 'leekwriter-mcp:config' ? config : { enabled: false, running: false }
     useLocaleStore.setState({ interfaceLocale: locale, locale: locale === 'en-US' ? 'en-US' : 'zh-CN' })
-    useLayoutStore.setState({ settingsSection: 'yauwriter-mcp' })
+    useLayoutStore.setState({ settingsSection: 'leekwriter-mcp' })
     await mount()
     const clipboard = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined)
     try {
       await click(byName(useLocaleStore.getState().text('复制给 Agent', 'Copy for Agent')))
       expect(document.querySelectorAll('.stage-copy-notice[role="status"]')).toHaveLength(1)
       const guide = clipboard.mock.calls[0][0]
-      expect(guide).toContain(config)
-      expect(guide).toContain('yauwriter_read_writing_context')
-      expect(guide).toContain('yauwriter_finalize')
+      expect(JSON.parse(guide.split('```json\n')[1].split('\n```')[0])).toEqual(JSON.parse(config))
+      expect(guide).not.toContain('MCP_CONFIG')
+      expect(guide).toContain('leekwriter_read_writing_context')
+      expect(guide).toContain('leekwriter_finalize')
       expect(guide).not.toContain('cannot finalize a manuscript')
       expect(guide).toContain(locale === 'en-US' ? 'writing partner' : 'LeekWriter 寫作')
     } finally {
@@ -193,7 +220,7 @@ describe('设置页', () => {
   it('项目备份先显示本地存档，再显示坚果云，打开时只读取配置', async () => {
     const invoke = vi.fn(async (channel: string) => channel === 'cloud-backup:nutstore-accounts'
       ? { success: true, accounts: [] } : { success: true, binding: null, account: null })
-    win.yauWriterAPI!.invoke = invoke
+    win.leekWriterAPI!.invoke = invoke
     useLayoutStore.setState({ settingsSection: 'backup' })
     const book = { id: 'book', path: '/books/test.leek', name: '灯塔', sessionLease: 'lease' } as ProjectData
     useProjectStore.setState({ currentProject: book })
@@ -231,12 +258,12 @@ describe('设置页', () => {
 
   it('切换 MCP 服务并显示作品锁定说明', async () => {
     const invoke = vi.fn(async (channel: string, enabled?: unknown) => {
-      if (channel === 'yauwriter-mcp:activity') return [{ at: Date.now(), book: '雾港', action: 'yauwriter_save_draft', chapter: 6, delta: 128 }]
-      if (channel === 'yauwriter-mcp:get-state') return { enabled: false, running: false }
-      if (channel === 'yauwriter-mcp:set-enabled') return { enabled, running: enabled }
+      if (channel === 'leekwriter-mcp:activity') return [{ at: Date.now(), book: '雾港', action: 'leekwriter_save_draft', chapter: 6, delta: 128 }]
+      if (channel === 'leekwriter-mcp:get-state') return { enabled: false, running: false }
+      if (channel === 'leekwriter-mcp:set-enabled') return { enabled, running: enabled }
     })
-    win.yauWriterAPI!.invoke = invoke
-    useLayoutStore.setState({ settingsSection: 'yauwriter-mcp' })
+    win.leekWriterAPI!.invoke = invoke
+    useLayoutStore.setState({ settingsSection: 'leekwriter-mcp' })
     await mount()
     expect(heading()).toBe('Agent MCP')
     expect(host!.querySelectorAll('[role="switch"]')).toHaveLength(1)
@@ -248,7 +275,7 @@ describe('设置页', () => {
     expect(host!.textContent).toContain('保存正文 · +128 字')
     expect(byName('复制给 Agent')).toBeTruthy()
     await click(host!.querySelector<HTMLElement>('[role="switch"]')!)
-    expect(invoke).toHaveBeenCalledWith('yauwriter-mcp:set-enabled', true)
+    expect(invoke).toHaveBeenCalledWith('leekwriter-mcp:set-enabled', true)
     expect(host!.textContent).toContain('已启用')
   })
 
@@ -282,8 +309,8 @@ describe('设置页', () => {
 
   it('界面语言选「日本語」：立即保存并生效，未翻译的内联文案显示英文；切回中文恢复 (#722)', async () => {
     const saved: unknown[] = []
-    const invoke = win.yauWriterAPI!.invoke
-    win.yauWriterAPI!.invoke = async (channel, ...args) => {
+    const invoke = win.leekWriterAPI!.invoke
+    win.leekWriterAPI!.invoke = async (channel, ...args) => {
       if (channel !== 'config:set') return invoke(channel, ...args)
       saved.push(args[0])
       return { success: true }

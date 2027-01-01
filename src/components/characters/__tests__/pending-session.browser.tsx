@@ -29,7 +29,7 @@ const listCalls = () => invoke.mock.calls.filter(([channel]) => LIST_CHANNELS.in
 
 beforeEach(() => {
   invoke = vi.fn(async () => [])
-  Object.defineProperty(window, 'yauWriterAPI', { configurable: true, value: { invoke, on: () => () => {} } })
+  Object.defineProperty(window, 'leekWriterAPI', { configurable: true, value: { invoke, on: () => () => {} } })
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)

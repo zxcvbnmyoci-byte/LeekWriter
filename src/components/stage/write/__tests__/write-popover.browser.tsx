@@ -164,7 +164,7 @@ function installIpc() {
     if (channel.startsWith('db:narrative-thread-')) return threadIpc(channel, ...args)
     throw new Error(`unexpected IPC ${channel}`)
   })
-  Object.defineProperty(window, 'yauWriterAPI', {
+  Object.defineProperty(window, 'leekWriterAPI', {
     configurable: true,
     value: { invoke, on: vi.fn(() => () => {}), once: vi.fn(), send: vi.fn(), setZoomLevel: vi.fn(), setZoomFactor: vi.fn(), getZoomLevel: vi.fn(() => 0) },
   })
@@ -177,7 +177,7 @@ function launched() {
   const [chapterInfo, session, options] = createChapterWorkflow.mock.calls[0]
   const definition = startWorkflow.mock.calls[0][0] as WorkflowDefinition
   const { steps, onComplete, projectSession, ...fields } = definition
-  const invoke = (window as unknown as { yauWriterAPI: { invoke: ReturnType<typeof vi.fn> } }).yauWriterAPI.invoke
+  const invoke = (window as unknown as { leekWriterAPI: { invoke: ReturnType<typeof vi.fn> } }).leekWriterAPI.invoke
   return {
     chapterInfo, session, options, fields, projectSession,
     steps: steps.map(step => step.name), onComplete: onComplete?.message,
@@ -236,7 +236,7 @@ afterEach(async () => {
   container?.remove()
   root = undefined
   container = undefined
-  Reflect.deleteProperty(window, 'yauWriterAPI')
+  Reflect.deleteProperty(window, 'leekWriterAPI')
   setActiveProjectSessionContext(null)
   useLLMStore.setState(originalLLM)
   useProjectStore.setState(originalProject)
@@ -271,7 +271,7 @@ describe('写前的线索：延后与指定本章推进', () => {
   const hint = (count: number) => page.getByRole('button', { name: `本章要处理 ${count} 条线索` })
   const renderPopover = () => render(<WriteChapterPopover chapterNumber={5} blueprint={blueprintWritePrefill(BLUEPRINT)} label="写第 5 章" />)
   const threadRow = (title: string) => popover.getByRole('listitem').filter({ hasText: title })
-  const threadCalls = (channel: string) => (window as unknown as { yauWriterAPI: { invoke: ReturnType<typeof vi.fn> } }).yauWriterAPI.invoke.mock.calls.filter(([name]) => name === channel)
+  const threadCalls = (channel: string) => (window as unknown as { leekWriterAPI: { invoke: ReturnType<typeof vi.fn> } }).leekWriterAPI.invoke.mock.calls.filter(([name]) => name === channel)
 
   it('到期不自动开弹层，小字写明条数，点它打开；主按钮仍是一下开写', async () => {
     threadViews = [threadView(1, '青铜钥匙', 1, 5), threadView(2, '父亲的旧信', 1, 2)]

@@ -39,7 +39,7 @@ describe('重开再定稿后的清理步骤（ADR-0024）', () => {
     const invoke = vi.fn(async (channel: string) => channel === 'chapter:remove-replaced-manuscripts'
       ? { success: false, error: 'FINALIZATION_REPLACED_MANUSCRIPT_KEPT:["第1章 雾钟.txt"]' }
       : { success: true })
-    vi.stubGlobal('window', { yauWriterAPI: { invoke } })
+    vi.stubGlobal('window', { leekWriterAPI: { invoke } })
     const [knowledge, manuscripts] = steps(true).filter(step => step.key.startsWith('remove_replaced_'))
     const stepCallbacks = callbacks()
 
@@ -55,7 +55,7 @@ describe('重开再定稿后的清理步骤（ADR-0024）', () => {
 
   it('缺工作流上下文与工作流已取消分开报，已取消按工作流记下的界面语言说明，都不请求主进程', async () => {
     const invoke = vi.fn()
-    vi.stubGlobal('window', { yauWriterAPI: { invoke } })
+    vi.stubGlobal('window', { leekWriterAPI: { invoke } })
     const [knowledge] = steps(true).filter(step => step.key.startsWith('remove_replaced_'))
 
     await expect(knowledge!.executor(callbacks(), undefined)).rejects.toThrow('定稿后处理缺少冻结工作流上下文')

@@ -3,7 +3,7 @@ import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '../com
 import { Button } from '../components/ui/Button'
 
 const meta = {
-  title: 'YauWriter UI/Tooltip',
+  title: 'LeekWriter UI/Tooltip',
   component: Tooltip,
   parameters: {
     docs: {

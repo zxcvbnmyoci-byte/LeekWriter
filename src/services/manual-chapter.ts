@@ -59,7 +59,7 @@ export async function createAndOpenManualChapter(options: CreateManualChapterOpt
     }
     return chapterNumber
   } catch (error) {
-    console.warn('[YauWriter] Manual chapter creation failed', error)
+    console.warn('[LeekWriter] Manual chapter creation failed', error)
     toast.error(text('创建章节失败', 'Failed to create chapter'))
     return null
   }

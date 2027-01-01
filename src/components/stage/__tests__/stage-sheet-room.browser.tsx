@@ -44,7 +44,7 @@ beforeEach(() => {
     if (channel === 'fs:check-exists') return false
     throw new Error(`未配置调用：${channel}`)
   })
-  Object.defineProperty(window, 'yauWriterAPI', { configurable: true, value: { invoke, on: () => () => {} } })
+  Object.defineProperty(window, 'leekWriterAPI', { configurable: true, value: { invoke, on: () => () => {} } })
   useProjectStore.setState({ currentProject: { id: session.projectId, path: session.projectPath, sessionLease: session.leaseId, name: '灯塔',
     novelConfig: { totalChapters: 12, wordsPerChapter: 3000, genre: '悬疑', targetAudience: '成人', coreOutline: '雾钟', writingLanguage: 'zh-CN' } } as unknown as ProjectData })
   setActiveProjectSessionContext(session)
@@ -63,7 +63,7 @@ afterEach(async () => {
   setActiveProjectSessionContext(null)
   for (const restore of restores) restore()
   vi.restoreAllMocks()
-  delete window.yauWriterAPI
+  delete window.leekWriterAPI
 })
 
 /** 外壳里放工作区的那一栏宽 width：面板右缘留 10px，所以内容面板（侧页与内容区所在处）比它窄 10px。 */

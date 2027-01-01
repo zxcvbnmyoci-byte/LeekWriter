@@ -38,7 +38,7 @@ const wait = (ms: number) => act(async () => { await new Promise(resolve => setT
 async function promptClosed() {
   for (let step = 0; step < 7; step++) await wait(50)
 }
-const host = () => document.getElementById('yauwriter-ink-overlay')
+const host = () => document.getElementById('leekwriter-ink-overlay')
 const focused = () => document.activeElement as HTMLElement
 /** 截 element 所在区域的图；返回按视口坐标取像素与数像素的函数（截图可能按测试页缩放）。 */
 async function stackPixels(element: HTMLElement) {
@@ -288,7 +288,7 @@ describe('命令式弹窗', () => {
       toast.error('保存失败')
       actionToast.show({ type: 'error', message: '第 3 章审稿失败', actions: [{ label: '查看' }] })
     })
-    const mount = document.getElementById('yauwriter-ink-toasts')!
+    const mount = document.getElementById('leekwriter-ink-toasts')!
     expect(mount.getAttribute('aria-live')).toBe('polite')
     expect(mount.closest('[aria-hidden="true"]')).toBeNull()
     expect(liveToasts().map(item => item.closest('[aria-live]'))).toEqual([mount, mount, mount])
@@ -334,8 +334,8 @@ describe('提示栈', () => {
     expect(items[1].querySelector('.pi-toast-text')!.textContent).toBe('磁盘已满')
     const rects = items.map(item => item.getBoundingClientRect())
     for (let i = 1; i < rects.length; i++) expect(rects[i].top).toBeGreaterThanOrEqual(rects[i - 1].bottom)
-    expect(document.getElementById('yauwriter-toast-root')).toBeNull()
-    expect(document.getElementById('yauwriter-action-toast-root')).toBeNull()
+    expect(document.getElementById('leekwriter-toast-root')).toBeNull()
+    expect(document.getElementById('leekwriter-action-toast-root')).toBeNull()
     await page.screenshot({ path: `${SHOTS}/rdv-toast-stack-light.png` })
   })
 
@@ -722,13 +722,13 @@ describe('清除生成内容', () => {
     invoke = vi.fn((channel: string) => channel === 'db:project-clear-generated-data'
       ? new Promise(resolve => { finishClear = resolve })
       : Promise.resolve({ success: true }))
-    Object.defineProperty(window, 'yauWriterAPI', { configurable: true, value: { invoke, on: vi.fn(() => () => {}), once: vi.fn(), send: vi.fn() } })
+    Object.defineProperty(window, 'leekWriterAPI', { configurable: true, value: { invoke, on: vi.fn(() => () => {}), once: vi.fn(), send: vi.fn() } })
     useProjectStore.setState({ currentProject: project })
     setActiveProjectSessionContext({ projectId: project.id, projectPath: project.path, leaseId: project.sessionLease! })
   })
 
   afterEach(() => {
-    Reflect.deleteProperty(window, 'yauWriterAPI')
+    Reflect.deleteProperty(window, 'leekWriterAPI')
     setActiveProjectSessionContext(null)
     useProjectStore.setState(originalProject)
   })

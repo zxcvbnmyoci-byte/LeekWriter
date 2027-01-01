@@ -1,4 +1,4 @@
-import type { YauWriterMcpChange, ProjectSessionContext } from '../shared/ipc-channels'
+import type { LeekWriterMcpChange, ProjectSessionContext } from '../shared/ipc-channels'
 import { globalEventBus, type EventPayloadMap } from '../shared/event-bus'
 import { projectSessionContextFromProject, sameProjectSessionContext } from '../shared/project-session-context'
 import { characterAvatarChanges } from '../stores/character-store'
@@ -16,10 +16,10 @@ function isCurrent(session: ProjectSessionContext) {
 }
 
 const settings = {
-  skills: 'skills', backup: 'backup', nutstore: 'nutstore', appearance: 'appearance', mcp: 'yauwriter-mcp', about: 'about',
+  skills: 'skills', backup: 'backup', nutstore: 'nutstore', appearance: 'appearance', mcp: 'leekwriter-mcp', about: 'about',
 } satisfies Record<string, SettingsSection>
 
-function openView({ view, chapterNumber, projectSession }: Extract<YauWriterMcpChange, { resource: 'view' }>) {
+function openView({ view, chapterNumber, projectSession }: Extract<LeekWriterMcpChange, { resource: 'view' }>) {
   switch (view) {
     case 'setup': case 'architecture': case 'blueprint': case 'manuscript':
       navigate({ kind: 'stage', stage: view })
@@ -31,7 +31,7 @@ function openView({ view, chapterNumber, projectSession }: Extract<YauWriterMcpC
       if (chapterNumber !== undefined) navigate({ kind: 'chapter', chapterNumber })
       return
     case 'run': case 'diagnostics':
-      navigate({ kind: 'settings', section: 'yauwriter-mcp' })
+      navigate({ kind: 'settings', section: 'leekwriter-mcp' })
       return
     case 'open-book':
       openProjectFolder()
@@ -75,7 +75,7 @@ async function syncDraftTabs(projectSession: ProjectSessionContext, draftId: num
   }))
 }
 
-export function handleYauWriterMcpChange(change: YauWriterMcpChange) {
+export function handleLeekWriterMcpChange(change: LeekWriterMcpChange) {
   if (change.resource === 'writing' || change.resource === 'activity') return
   const { projectSession, resource } = change
   if (resource === 'view') {
@@ -97,7 +97,7 @@ export function handleYauWriterMcpChange(change: YauWriterMcpChange) {
   if (resource === 'outline' || resource === 'premise' || resource === 'worldbuilding') {
     globalEventBus.emit('ARCH_FILE_UPDATED', {
       fileName: resource === 'outline' ? 'synopsis.md' : `${resource}.md`,
-      projectSession, projectPath, runId: 'yauwriter-mcp',
+      projectSession, projectPath, runId: 'leekwriter-mcp',
     })
     return
   }

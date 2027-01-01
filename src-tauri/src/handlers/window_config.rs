@@ -106,7 +106,7 @@ pub async fn handle(
             let mut inner = state.inner.lock().map_err(|e| e.to_string())?;
             if let (Some(dst), Some(src)) = (inner.config.as_object_mut(), patch.as_object()) {
                 for (k, v) in src {
-                    if k == "yauwriterMcpEnabled" || k == "stageModelIds" {
+                    if k == "leekwriterMcpEnabled" || k == "stageModelIds" {
                         continue;
                     }
                     dst.insert(k.clone(), v.clone());

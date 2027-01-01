@@ -18,7 +18,7 @@ const visibleBrandSurfaces = [
 const legacyNamePattern = new RegExp('\\bVe' + 'la\\b')
 const legacyHiddenDirPattern = new RegExp('\\.' + 've' + 'la(?!API)', 'i')
 const legacyPrefixPattern = new RegExp('ve' + 'la-', 'i')
-const formerNamePattern = /AI ?小说作家|YauWriter Writer/
+const formerNamePattern = /AI ?小说作家|LeekWriter Writer/
 
 describe('APP_BRAND', () => {
   it('uses LeekWriter visible product language', () => {

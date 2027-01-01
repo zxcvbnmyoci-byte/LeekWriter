@@ -24,7 +24,7 @@ function stubIpc() {
     if (channel === 'skills:list-user') return []
     throw new Error(`Unexpected local finalization IPC: ${channel}`)
   })
-  vi.stubGlobal('window', { yauWriterAPI: { invoke, on: vi.fn(() => () => {}), once: vi.fn() } })
+  vi.stubGlobal('window', { leekWriterAPI: { invoke, on: vi.fn(() => () => {}), once: vi.fn() } })
 }
 
 beforeEach(() => {
@@ -55,8 +55,8 @@ describe('本地定稿和旧后处理记录的通知', () => {
     expect(invoke.mock.calls.map(([channel]) => channel)).not.toContain('kb:import-text')
     expect(invoke.mock.calls.some(([channel]) => channel.startsWith('finalization-generation:'))).toBe(false)
     expect(notices()).toEqual([locale === 'zh-CN'
-      ? { title: '第 4 章定稿完成', body: '回到YauWriter查看结果。' }
-      : { title: 'Chapter 4 finalization finished', body: 'Return to YauWriter to see the result.' }])
+      ? { title: '第 4 章定稿完成', body: '回到LeekWriter查看结果。' }
+      : { title: 'Chapter 4 finalization finished', body: 'Return to LeekWriter to see the result.' }])
   })
 
   it('旧工作流仍能准确显示未完成步骤数', () => {

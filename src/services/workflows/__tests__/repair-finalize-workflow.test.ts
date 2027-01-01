@@ -172,7 +172,7 @@ describe('createRepairFinalizeWorkflow', () => {
           return failedCharacterRun(channel)
       }
     })
-    vi.stubGlobal('window', { yauWriterAPI: { invoke } })
+    vi.stubGlobal('window', { leekWriterAPI: { invoke } })
 
     const workflow = createRepairFinalizeWorkflow(3, PROJECT_PATH, PROJECT_SESSION, stepKey)
     const step = workflow.steps[0]!
@@ -225,7 +225,7 @@ describe('createRepairFinalizeWorkflow', () => {
         default: return failedCharacterRun(channel)
       }
     })
-    vi.stubGlobal('window', { yauWriterAPI: { invoke } })
+    vi.stubGlobal('window', { leekWriterAPI: { invoke } })
     postProcess.execute.mockResolvedValue(postProcessStatus(characterOk, notesOk))
     const workflow = createRepairFinalizeWorkflow(3, PROJECT_PATH, PROJECT_SESSION, stepKey)
     const completed = vi.fn()
@@ -278,7 +278,7 @@ describe('createRepairFinalizeWorkflow', () => {
           default: throw new Error(`unexpected IPC: ${channel}`)
         }
       })
-      vi.stubGlobal('window', { yauWriterAPI: { invoke } })
+      vi.stubGlobal('window', { leekWriterAPI: { invoke } })
       const step = createRepairFinalizeWorkflow(3, PROJECT_PATH, PROJECT_SESSION, stepKey).steps[0]!
       return step.executor({ ...step, id: 'repair-finalize-502', status: 'running', logs: [] }, context(), callbacks())
     }
@@ -441,7 +441,7 @@ describe('createRepairFinalizeWorkflow', () => {
           return failedCharacterRun(channel)
       }
     })
-    vi.stubGlobal('window', { yauWriterAPI: { invoke } })
+    vi.stubGlobal('window', { leekWriterAPI: { invoke } })
 
     const workflow = createRepairFinalizeWorkflow(3, PROJECT_PATH, PROJECT_SESSION)
     expect(() => createRepairFinalizeWorkflow(3, PROJECT_PATH, {
@@ -494,7 +494,7 @@ describe('createRepairFinalizeWorkflow', () => {
       if (channel === 'db:draft-get-full') return null
       throw new Error(`unexpected IPC: ${channel}`)
     })
-    vi.stubGlobal('window', { yauWriterAPI: { invoke } })
+    vi.stubGlobal('window', { leekWriterAPI: { invoke } })
     const workflow = createRepairFinalizeWorkflow(3, PROJECT_PATH, PROJECT_SESSION)
     useLocaleStore.setState({ locale: 'zh-CN' })
     const step = workflow.steps[0]!

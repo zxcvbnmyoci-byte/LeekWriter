@@ -67,7 +67,7 @@ function setup(responses: Response[], projections: FinalizedContinuityProjection
     if (channel === 'fs:check-exists') return false
     return fixture.invoke(channel, ...args)
   })
-  vi.stubGlobal('window', { yauWriterAPI: { invoke } })
+  vi.stubGlobal('window', { leekWriterAPI: { invoke } })
   const context: WorkflowContext = { runId: 'consumer-action', projectPath, projectSession: session,
     writingLanguage: 'zh-CN', uiLocale: 'zh-CN', interfaceLocale: shown('zh-CN'), data: {}, cancelled: false }
   const callbacks = { log: vi.fn(), appendText: vi.fn(), replaceText: vi.fn(), setProgress: vi.fn() }

@@ -13,15 +13,15 @@ use serde_json::{json, Value};
 
 pub(super) fn definition() -> Value {
     json!({
-        "name":"yauwriter_finalize",
-        "description":"Finalize one saved version only with author permission. Supply lockId from yauwriter_set_mode in Wish mode. Use outline/book or blueprint/book or blueprint/chapter:N with slot and slots[slot].revision from read_creative_variants. For draft/chapter:N use a slot or omit slot for the editable draftRevision from read_chapter (workingDraft if present, otherwise non-final draft). Replacements also require replace access and expectedFinalRevision (existing finalization.revision or finalized draft.draftRevision).",
+        "name":"leekwriter_finalize",
+        "description":"Finalize one saved version only with author permission. Supply lockId from leekwriter_set_mode with separate explicit allowFinalize authorization. Wish mode alone is drafts only. Use outline/book or blueprint/book or blueprint/chapter:N with slot and slots[slot].revision from read_creative_variants. For draft/chapter:N use a slot or omit slot for the editable draftRevision from read_chapter (workingDraft if present, otherwise non-final draft). Replacements also require replace access and expectedFinalRevision (existing finalization.revision or finalized draft.draftRevision).",
         "inputSchema":{"type":"object","additionalProperties":false,
             "required":["lockId","kind","scopeKey","expectedRevision"],
             "properties":{
                 "lockId":{"type":"string"},
                 "kind":{"type":"string","enum":["outline","blueprint","draft"]},
                 "scopeKey":{"type":"string","pattern":"^(book|chapter:[1-9][0-9]*)$"},
-                "slot":{"type":"integer","minimum":1,"maximum":4},
+                "slot":{"type":"integer","minimum":1,"maximum":6},
                 "expectedRevision":{"type":"string","minLength":1},
                 "expectedFinalRevision":{"type":"string","minLength":1}
             }
@@ -100,7 +100,7 @@ pub(super) fn run(lock: &WritingLockState, args: &Value) -> Result<Value, String
     if args["lockId"].as_str() != Some(lock.id.as_str()) {
         return Err("STALE_WRITING_LOCK".into());
     }
-    if lock.finalization_access == FinalizationAccess::None {
+    if matches!(lock.finalization_access, FinalizationAccess::None | FinalizationAccess::DraftsOnly) {
         return Err("FINALIZATION_PERMISSION_REQUIRED".into());
     }
     let kind = args["kind"].as_str().ok_or("INVALID_FINALIZATION_KIND")?;
@@ -110,7 +110,7 @@ pub(super) fn run(lock: &WritingLockState, args: &Value) -> Result<Value, String
     let chapter = chapter_number(kind, scope)?;
     let slot = match args.get("slot") {
         None if kind == "draft" => None,
-        Some(v) if matches!(v.as_i64(), Some(1..=4)) => v.as_i64(),
+        Some(v) if matches!(v.as_i64(), Some(1..=6)) => v.as_i64(),
         _ => return Err("FINALIZATION_SLOT_REQUIRED".into()),
     };
     let expected = args["expectedRevision"]

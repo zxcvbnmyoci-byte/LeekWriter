@@ -32,7 +32,7 @@ function installDrafts(behavior: Record<number, { delayMs?: number; error?: stri
     if (channel === 'db:draft-get-full') return { content: `第 ${Math.floor((args[0] as number) / 10)} 章的正文` }
     throw new Error(`unexpected IPC ${channel}`)
   })
-  Object.defineProperty(window, 'yauWriterAPI', {
+  Object.defineProperty(window, 'leekWriterAPI', {
     configurable: true,
     value: { invoke, on: vi.fn(() => () => {}), once: vi.fn(), send: vi.fn() },
   })
@@ -50,7 +50,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  Reflect.deleteProperty(window, 'yauWriterAPI')
+  Reflect.deleteProperty(window, 'leekWriterAPI')
   setActiveProjectSessionContext(null)
   for (const restore of restores) restore()
   vi.restoreAllMocks()
@@ -115,7 +115,7 @@ describe('在新外壳里打开一章', () => {
       createdAt: '2026-10-12T00:00:00Z', source: 'write', fileName: 'draft_v1.md', filePath: 'ai-novel://draft/41' }] } })
     navigate({ kind: 'chapter', chapterNumber: 4 })
     await vi.waitFor(() => expect(activeTab()?.chapterNumber).toBe(4))
-    const invoke = (window as unknown as { yauWriterAPI: { invoke: ReturnType<typeof vi.fn> } }).yauWriterAPI.invoke
+    const invoke = (window as unknown as { leekWriterAPI: { invoke: ReturnType<typeof vi.fn> } }).leekWriterAPI.invoke
     expect(invoke.mock.calls.map(([channel]) => channel)).toEqual(['db:draft-get-full'])
   })
 })

@@ -107,7 +107,7 @@ function createImport(
 beforeEach(() => {
   // 工作流夹具显式提供桌面桥接；未知调用仍拒绝，避免掩盖真实 IPC 缺失。
   vi.stubGlobal('window', {
-    yauWriterAPI: {
+    leekWriterAPI: {
       invoke: vi.fn(async (channel: string, request: unknown) => {
         if (channel === 'legacy-roster:read-source') return {
           snapshot: { revision: 7, migrationState: 'legacy_cards_preserved' },
@@ -232,7 +232,7 @@ describe('workflow factory resource claims', () => {
     const repair = useWorkflowStore.getState().history.find(run => run.type === 'post_process')
     expect(repair).toBeDefined()
     expect(repair?.status).toBe('completed')
-    const channels = vi.mocked(window.yauWriterAPI!.invoke).mock.calls.map(([channel]) => channel)
+    const channels = vi.mocked(window.leekWriterAPI!.invoke).mock.calls.map(([channel]) => channel)
     expect(channels.filter(channel => channel === 'legacy-roster:read-source')).toHaveLength(2)
     expect(channels.filter(channel => channel === 'legacy-roster:adopt-existing')).toHaveLength(1)
     expect(channels).not.toContain('legacy-roster:begin')

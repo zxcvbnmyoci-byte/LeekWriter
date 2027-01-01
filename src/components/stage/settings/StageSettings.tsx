@@ -10,7 +10,7 @@ import { ErrorBoundary } from '../../ErrorBoundary'
 import { isComposing, isModalOpen } from '../shortcut-keys'
 import AboutSection from './AboutSection'
 import AppearanceSection from './AppearanceSection'
-import YauWriterMcpSection from './YauWriterMcpSection'
+import LeekWriterMcpSection from './LeekWriterMcpSection'
 import { SETTINGS_GROUPS, SETTINGS_PAGES, settingsPageFor, type SettingsPageSpec } from './settings-pages'
 
 function SettingsLink({ spec, current }: { spec: SettingsPageSpec; current: SettingsSection }) {
@@ -22,7 +22,7 @@ function SettingsLink({ spec, current }: { spec: SettingsPageSpec; current: Sett
       aria-current={spec.id === settingsPageFor(current) ? 'page' : undefined}
       onClick={() => { if (spec.id !== current) leaveSettings(() => useLayoutStore.setState({ settingsSection: spec.id })) }}
     >
-      <span className={spec.id === 'yauwriter-mcp' ? 'stage-set-link-name stage-set-feature' : 'stage-set-link-name'}>{text(...spec.name)}</span>
+      <span className={spec.id === 'leekwriter-mcp' ? 'stage-set-link-name stage-set-feature' : 'stage-set-link-name'}>{text(...spec.name)}</span>
     </button>
   )
 }
@@ -34,7 +34,7 @@ function PageHeader({ page, action }: { page: SettingsSection; action?: ReactNod
     <header className="stage-set-head">
       <div className="stage-set-head-text">
         <div className="stage-set-titleline">
-          <h1 className={page === 'yauwriter-mcp' ? 'stage-set-title stage-set-feature' : 'stage-set-title'}>{text(...spec.name)}</h1>
+          <h1 className={page === 'leekwriter-mcp' ? 'stage-set-title stage-set-feature' : 'stage-set-title'}>{text(...spec.name)}</h1>
         </div>
         <p className="stage-set-lede">{text(...spec.lede)}</p>
       </div>
@@ -45,8 +45,8 @@ function PageHeader({ page, action }: { page: SettingsSection; action?: ReactNod
 
 function PageBody({ page }: { page: SettingsSection }) {
   switch (page) {
-    case 'yauwriter-mcp':
-      return <><PageHeader page={page} /><YauWriterMcpSection /></>
+    case 'leekwriter-mcp':
+      return <><PageHeader page={page} /><LeekWriterMcpSection /></>
     case 'appearance':
       return <><PageHeader page={page} /><AppearanceSection /></>
     case 'backup':

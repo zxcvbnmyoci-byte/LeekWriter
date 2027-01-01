@@ -2,10 +2,10 @@
  * 外观偏好：浅色或深色、缩放与两种字体，存在渲染进程的 localStorage。
  * v3 起换了新键：RD-10 之前的配置（带外壳偏好与 galaxy、paper 主题）只读不写，回退到旧版本时它原样还在。
  */
-export const APPEARANCE_STORAGE_KEY = 'yauwriter-appearance-v3'
-export const PREVIOUS_APPEARANCE_STORAGE_KEY = 'yauwriter-appearance'
+export const APPEARANCE_STORAGE_KEY = 'leekwriter-appearance-v3'
+export const PREVIOUS_APPEARANCE_STORAGE_KEY = 'leekwriter-appearance'
 /** 更早版本分开存的主题，迁移只读。 */
-export const LEGACY_THEME_STORAGE_KEY = 'yauwriter-theme'
+export const LEGACY_THEME_STORAGE_KEY = 'leekwriter-theme'
 
 export type ColorTheme = 'light' | 'dark'
 export type AppearanceFont = 'inter' | 'noto-sans-sc' | 'lxgw-wenkai' | 'noto-serif-sc' | 'system'
@@ -105,7 +105,7 @@ export function migratePreviousAppearance(raw: string): CanonicalAppearanceProfi
 }
 
 /**
- * 最早的版本只存了主题、缩放与字体（yauwriter-theme）。没有这一项时用初始偏好。
+ * 最早的版本只存了主题、缩放与字体（leekwriter-theme）。没有这一项时用初始偏好。
  * 跟随系统的主题按当时的系统外观落定，night 是深色的旧名。
  */
 export function migrateLegacyAppearance(themeRaw: string | null, systemTheme: ColorTheme): CanonicalAppearanceProfile {

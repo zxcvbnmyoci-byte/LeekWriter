@@ -222,7 +222,7 @@ function project(path: string) {
 beforeEach(() => {
   vi.clearAllMocks()
   vi.stubGlobal('window', {
-    yauWriterAPI: {
+    leekWriterAPI: {
       invoke: vi.fn(async (channel: string, ...args: unknown[]) => {
         if (channel === 'character-proposal:stage') return proposalBatchFixture((args[0] as { source: CharacterProposalSource }).source)
       if (channel === 'character-proposal:approve') return { batch: { proposalBatchId: 'fixture-proposals', revision: 1, status: 'approved', items: [] } as unknown as CharacterProposalBatch, created: [] }
@@ -655,7 +655,7 @@ describe('GenerateCharactersCommand structured roster seam', () => {
       }
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn(), setZoomLevel: vi.fn(), setZoomFactor: vi.fn(), getZoomLevel: vi.fn() },
+      leekWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn(), setZoomLevel: vi.fn(), setZoomFactor: vi.fn(), getZoomLevel: vi.fn() },
     })
     const snapshot = { expectedProjectPath: projectAPath, novelConfig } as never
 
@@ -720,7 +720,7 @@ describe('GenerateCharactersCommand structured roster seam', () => {
       throw new Error(`Unexpected IPC channel: ${channel}`)
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn(), setZoomLevel: vi.fn(), setZoomFactor: vi.fn(), getZoomLevel: vi.fn() },
+      leekWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn(), setZoomLevel: vi.fn(), setZoomFactor: vi.fn(), getZoomLevel: vi.fn() },
     })
     const snapshot = { expectedProjectPath: projectAPath, novelConfig } as never
     const makeContext = (): WorkflowContext => ({ ...context, writingLanguage: 'en-US', uiLocale: 'en-US', interfaceLocale: shown('en-US'), data: {} })
@@ -877,7 +877,7 @@ describe('GenerateCharactersCommand structured roster seam', () => {
       throw new Error(`Unexpected IPC channel: ${channel}`)
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn(), setZoomLevel: vi.fn(), setZoomFactor: vi.fn(), getZoomLevel: vi.fn() },
+      leekWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn(), setZoomLevel: vi.fn(), setZoomFactor: vi.fn(), getZoomLevel: vi.fn() },
     })
     const snapshot = { expectedProjectPath: projectAPath, novelConfig } as never
     const commands = [
@@ -921,7 +921,7 @@ describe('GenerateCharactersCommand structured roster seam', () => {
       throw new Error(`Unexpected IPC channel: ${channel}`)
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn(), setZoomLevel: vi.fn(), setZoomFactor: vi.fn(), getZoomLevel: vi.fn() },
+      leekWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn(), setZoomLevel: vi.fn(), setZoomFactor: vi.fn(), getZoomLevel: vi.fn() },
     })
     const runContext = {
       ...context,
@@ -980,7 +980,7 @@ describe('GenerateCharactersCommand structured roster seam', () => {
       throw new Error(`Unexpected IPC channel: ${channel}`)
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn(), setZoomLevel: vi.fn(), setZoomFactor: vi.fn(), getZoomLevel: vi.fn() },
+      leekWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn(), setZoomLevel: vi.fn(), setZoomFactor: vi.fn(), getZoomLevel: vi.fn() },
     })
     const command = new GenerateCharactersCommand({
       expectedProjectPath: projectAPath,
@@ -1019,7 +1019,7 @@ describe('GenerateCharactersCommand structured roster seam', () => {
       throw new Error(`Unexpected IPC channel: ${channel}`)
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn(), setZoomLevel: vi.fn(), setZoomFactor: vi.fn(), getZoomLevel: vi.fn() },
+      leekWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn(), setZoomLevel: vi.fn(), setZoomFactor: vi.fn(), getZoomLevel: vi.fn() },
     })
     const command = new RuntimeGenerateCharactersCommand({
       expectedProjectPath: projectAPath,
@@ -1158,7 +1158,7 @@ describe('GenerateCharactersCommand structured roster seam', () => {
       throw new Error(`Unexpected IPC channel: ${channel}`)
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn(), setZoomLevel: vi.fn(), setZoomFactor: vi.fn(), getZoomLevel: vi.fn() },
+      leekWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn(), setZoomLevel: vi.fn(), setZoomFactor: vi.fn(), getZoomLevel: vi.fn() },
     })
     await loadProjectCustomPrompts(context.projectSession!)
     const characterTemplate = getBuiltinPromptTemplate('character_dynamics', 'zh-CN')!
@@ -1257,7 +1257,7 @@ describe('GenerateCharactersCommand structured roster seam', () => {
     const generateStream = createResponseStream(responses)
     useLLMStore.setState({ defaultModelId: 'model-1' })
     useFakeModelStream.setState({ generateStream })
-    vi.mocked(window.yauWriterAPI!.invoke).mockImplementation(async (channel: string, ...args: unknown[]) => {
+    vi.mocked(window.leekWriterAPI!.invoke).mockImplementation(async (channel: string, ...args: unknown[]) => {
       if (channel === 'character-proposal:stage') return proposalBatchFixture((args[0] as { source: CharacterProposalSource }).source)
       if (channel === 'prompt:load-global') return { templates: [], diagnostics: [] }
       if (channel === 'fs:check-exists') return false
@@ -1280,7 +1280,7 @@ describe('GenerateCharactersCommand structured roster seam', () => {
     const generateStream = createResponseStream(['{"slots":[', '{"slots":[', '{"slots":['], ['length', 'length', 'length'])
     useLLMStore.setState({ defaultModelId: 'model-1' })
     useFakeModelStream.setState({ generateStream })
-    vi.mocked(window.yauWriterAPI!.invoke).mockImplementation(async (channel: string) => {
+    vi.mocked(window.leekWriterAPI!.invoke).mockImplementation(async (channel: string) => {
       if (channel === 'prompt:load-global') return { templates: [], diagnostics: [] }
       if (channel === 'fs:check-exists') return false
       if (channel === 'db:project-core-get') return { premise: '清末淮扬盐商沈家与柳家的恩怨，四十位重要人物都要有角色卡，故事前提足够长，可以开始生成角色名单，沈砚秋必须在新盐引换发之前查清账目。' }
@@ -1309,7 +1309,7 @@ describe('GenerateCharactersCommand structured roster seam', () => {
     } }
     useLLMStore.setState({ defaultModelId: 'model-1' })
     useFakeModelStream.setState({ generateStream })
-    vi.mocked(window.yauWriterAPI!.invoke).mockImplementation(async (channel: string) => {
+    vi.mocked(window.leekWriterAPI!.invoke).mockImplementation(async (channel: string) => {
       if (channel === 'prompt:load-global') return { templates: [], diagnostics: [] }
       if (channel === 'fs:check-exists') return false
       if (channel === 'db:project-core-get') return { premise: '清末淮扬盐商沈家与柳家的恩怨，六位重要人物都要有角色卡，故事前提足够长，可以开始生成角色名单，沈砚秋必须在新盐引换发之前查清账目。' }
@@ -1343,7 +1343,7 @@ describe('GenerateCharactersCommand structured roster seam', () => {
       throw new Error(`Unexpected IPC channel: ${channel}`)
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn(), setZoomLevel: vi.fn(), setZoomFactor: vi.fn(), getZoomLevel: vi.fn() },
+      leekWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn(), setZoomLevel: vi.fn(), setZoomFactor: vi.fn(), getZoomLevel: vi.fn() },
     })
     const command = new GenerateCharactersCommand({
       expectedProjectPath: projectAPath,
@@ -1374,7 +1374,7 @@ describe('GenerateCharactersCommand structured roster seam', () => {
       throw new Error(`Unexpected IPC channel: ${channel}`)
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn(), setZoomLevel: vi.fn(), setZoomFactor: vi.fn(), getZoomLevel: vi.fn() },
+      leekWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn(), setZoomLevel: vi.fn(), setZoomFactor: vi.fn(), getZoomLevel: vi.fn() },
     })
     const command = new GenerateCharactersCommand({
       expectedProjectPath: projectAPath,
@@ -1404,7 +1404,7 @@ describe('GenerateCharactersCommand structured roster seam', () => {
       throw new Error(`Unexpected IPC channel: ${channel}`)
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn(), setZoomLevel: vi.fn(), setZoomFactor: vi.fn(), getZoomLevel: vi.fn() },
+      leekWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn(), setZoomLevel: vi.fn(), setZoomFactor: vi.fn(), getZoomLevel: vi.fn() },
     })
     const command = new GenerateCharactersCommand({
       expectedProjectPath: projectAPath,
@@ -1483,7 +1483,7 @@ describe('GenerateCharactersCommand structured roster seam', () => {
       }
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn(), setZoomLevel: vi.fn(), setZoomFactor: vi.fn(), getZoomLevel: vi.fn() },
+      leekWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn(), setZoomLevel: vi.fn(), setZoomFactor: vi.fn(), getZoomLevel: vi.fn() },
     })
     const command = new GenerateCharactersCommand({
       expectedProjectPath: projectAPath,
@@ -1562,7 +1562,7 @@ describe('GenerateCharactersCommand structured roster seam', () => {
       }
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: {
+      leekWriterAPI: {
         invoke,
         on: vi.fn(),
         once: vi.fn(),
@@ -1634,7 +1634,7 @@ describe('GenerateCharactersCommand structured roster seam', () => {
       }
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: {
+      leekWriterAPI: {
         invoke,
         on: vi.fn(),
         once: vi.fn(),
@@ -1697,7 +1697,7 @@ describe('GenerateCharactersCommand structured roster seam', () => {
       }
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: {
+      leekWriterAPI: {
         invoke,
         on: vi.fn(),
         once: vi.fn(),
@@ -1758,7 +1758,7 @@ describe('GenerateCharactersCommand structured roster seam', () => {
       }
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: {
+      leekWriterAPI: {
         invoke,
         on: vi.fn(),
         once: vi.fn(),
@@ -1819,7 +1819,7 @@ describe('GenerateCharactersCommand structured roster seam', () => {
       }
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: {
+      leekWriterAPI: {
         invoke,
         on: vi.fn(),
         once: vi.fn(),
@@ -1880,7 +1880,7 @@ describe('GenerateCharactersCommand structured roster seam', () => {
       }
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: {
+      leekWriterAPI: {
         invoke,
         on: vi.fn(),
         once: vi.fn(),
@@ -1956,7 +1956,7 @@ describe('GenerateCharactersCommand structured roster seam', () => {
       }
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: {
+      leekWriterAPI: {
         invoke,
         on: vi.fn(),
         once: vi.fn(),
@@ -2028,7 +2028,7 @@ describe('GenerateCharactersCommand structured roster seam', () => {
       }
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: {
+      leekWriterAPI: {
         invoke,
         on: vi.fn(),
         once: vi.fn(),
@@ -2093,7 +2093,7 @@ describe('GenerateCharactersCommand structured roster seam', () => {
       throw new Error(`Unexpected IPC channel: ${channel}`)
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: {
+      leekWriterAPI: {
         invoke,
         on: vi.fn(),
         once: vi.fn(),
@@ -2191,7 +2191,7 @@ describe('GenerateCharactersCommand structured roster seam', () => {
       }
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: {
+      leekWriterAPI: {
         invoke,
         on: vi.fn(),
         once: vi.fn(),
@@ -2235,7 +2235,7 @@ describe('GenerateCharactersCommand structured roster seam', () => {
       }
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: {
+      leekWriterAPI: {
         invoke,
         on: vi.fn(),
         once: vi.fn(),
@@ -2316,7 +2316,7 @@ describe('GenerateCharactersCommand structured roster seam', () => {
       throw new Error(`Unexpected IPC channel: ${channel}`)
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn(), setZoomLevel: vi.fn(), setZoomFactor: vi.fn(), getZoomLevel: vi.fn() },
+      leekWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn(), setZoomLevel: vi.fn(), setZoomFactor: vi.fn(), getZoomLevel: vi.fn() },
     })
     const command = new GenerateCharactersCommand({
       expectedProjectPath: projectAPath,
@@ -2360,7 +2360,7 @@ describe('GenerateCharactersCommand structured roster seam', () => {
         throw new Error(`Unexpected IPC channel: ${channel}`)
       })
       vi.stubGlobal('window', {
-        yauWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn(), setZoomLevel: vi.fn(), setZoomFactor: vi.fn(), getZoomLevel: vi.fn() },
+        leekWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn(), setZoomLevel: vi.fn(), setZoomFactor: vi.fn(), getZoomLevel: vi.fn() },
       })
       const command = new GenerateCharactersCommand({
         expectedProjectPath: projectAPath,
@@ -2391,7 +2391,7 @@ describe('GenerateCharactersCommand structured roster seam', () => {
           throw new Error(`Unexpected IPC channel: ${channel}`)
         })
         vi.stubGlobal('window', {
-          yauWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn(), setZoomLevel: vi.fn(), setZoomFactor: vi.fn(), getZoomLevel: vi.fn() },
+          leekWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn(), setZoomLevel: vi.fn(), setZoomFactor: vi.fn(), getZoomLevel: vi.fn() },
         })
         const command = new GenerateCharactersCommand({
           expectedProjectPath: projectAPath,
@@ -2420,7 +2420,7 @@ describe('GenerateCharactersCommand structured roster seam', () => {
       throw new Error(`Unexpected IPC channel: ${channel}`)
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn(), setZoomLevel: vi.fn(), setZoomFactor: vi.fn(), getZoomLevel: vi.fn() },
+      leekWriterAPI: { invoke, on: vi.fn(), once: vi.fn(), send: vi.fn(), setZoomLevel: vi.fn(), setZoomFactor: vi.fn(), getZoomLevel: vi.fn() },
     })
     const command = new GenerateCharactersCommand({
       expectedProjectPath: projectAPath,
@@ -2434,7 +2434,7 @@ describe('GenerateCharactersCommand structured roster seam', () => {
   it('fails with the registered code when the provider rejects the character details as too long', async () => {
     useLLMStore.setState({ defaultModelId: 'model-1' })
     useFakeModelStream.setState({ generateStream: createResponseStream([JSON.stringify(manifestFor(rosterEntries))]) })
-    vi.stubGlobal('window', { yauWriterAPI: { invoke: vi.fn(async (channel: string, ...args: unknown[]) => {
+    vi.stubGlobal('window', { leekWriterAPI: { invoke: vi.fn(async (channel: string, ...args: unknown[]) => {
       if (channel === 'character-proposal:stage') return proposalBatchFixture((args[0] as { source: CharacterProposalSource }).source)
       if (channel === 'prompt:load-global') return { templates: [], diagnostics: [] }
       if (channel === 'fs:check-exists') return false
@@ -2473,7 +2473,7 @@ describe('GenerateCharactersCommand structured roster seam', () => {
       throw new Error(`Unexpected IPC channel: ${channel}`)
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: {
+      leekWriterAPI: {
         invoke,
         on: vi.fn(),
         once: vi.fn(),
@@ -2525,7 +2525,7 @@ describe('GenerateCharactersCommand structured roster seam', () => {
       throw new Error(`Unexpected IPC channel: ${channel}`)
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: {
+      leekWriterAPI: {
         invoke,
         on: vi.fn(),
         once: vi.fn(),
@@ -2572,7 +2572,7 @@ describe('GenerateCharactersCommand structured roster seam', () => {
       throw new Error(`Unexpected IPC channel: ${channel}`)
     })
     vi.stubGlobal('window', {
-      yauWriterAPI: {
+      leekWriterAPI: {
         invoke,
         on: vi.fn(),
         once: vi.fn(),

@@ -15,7 +15,7 @@ const visibleSettingsSources = [
   'src/components/stage/settings/StageSettings.tsx',
   'src/components/stage/settings/AboutSection.tsx',
   'src/components/stage/settings/AppearanceSection.tsx',
-  'src/components/stage/settings/YauWriterMcpSection.tsx',
+  'src/components/stage/settings/LeekWriterMcpSection.tsx',
 ]
 
 function readSources(files: string[]): string {

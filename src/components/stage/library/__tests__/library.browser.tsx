@@ -20,7 +20,7 @@ import { resizeViewport } from '../../../ui/__tests__/viewport'
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 type Api = { invoke: (channel: string, ...args: unknown[]) => Promise<unknown>; on: () => () => void }
-const win = window as unknown as { yauWriterAPI?: Api }
+const win = window as unknown as { leekWriterAPI?: Api }
 
 function snapshot<T>(store: StoreApi<T>): () => void {
   const state = store.getState()
@@ -93,7 +93,7 @@ beforeEach(async () => {
     if (channel === 'update:get-state') return { status: 'disabled', currentVersion: '1.2.2', isReminderDeferred: false }
     return undefined
   })
-  win.yauWriterAPI = { invoke, on: () => () => undefined }
+  win.leekWriterAPI = { invoke, on: () => () => undefined }
   useLayoutStore.setState({ sidebarView: 'home' })
   useStageStore.setState({ work: null, spineFacts: null })
   useLLMStore.setState({ loaded: true, defaultModelId: 'model' })
@@ -114,7 +114,7 @@ afterEach(async () => {
   host?.remove()
   root = undefined
   host = undefined
-  delete win.yauWriterAPI
+  delete win.leekWriterAPI
   setActiveProjectSessionContext(null)
   for (const restore of restores) restore()
 })
@@ -435,7 +435,7 @@ it.each([
     const request = { id: 'handoff', path: target.path, name: target.name, preparing: true }
     await receiveWriting(request)
     expect(closeProject).toHaveBeenCalledTimes(accepted ? 1 : 0)
-    expect(invoke).toHaveBeenCalledWith('yauwriter-mcp:ack', request.id, accepted)
+    expect(invoke).toHaveBeenCalledWith('leekwriter-mcp:ack', request.id, accepted)
     if (accepted) {
       await receiveWriting({ ...request, preparing: false })
       expect(useWriting.getState().lock?.preparing).toBe(false)

@@ -86,7 +86,7 @@ it.each(['global', 'style', 'blueprints'] as const)('%s 恢复使用 main 冻结
     if (channel === 'kb:search') return { success: true, data: [] }
     throw new Error('不允许重建模型或读取当前模板: ' + channel)
   })
-  vi.stubGlobal('window', { yauWriterAPI: { invoke, on: () => () => {} } })
+  vi.stubGlobal('window', { leekWriterAPI: { invoke, on: () => () => {} } })
   const effect = vi.fn(async () => {})
   const globalCommit = vi.fn(async (request: ImportGlobalFactsRequest) => {
     expect(request.generationRunHandle).toEqual(handle)

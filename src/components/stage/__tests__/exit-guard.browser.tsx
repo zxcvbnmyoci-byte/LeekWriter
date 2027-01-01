@@ -53,7 +53,7 @@ beforeEach(() => {
   useWorkflowStore.setState({ activeRuns: [] })
   invoke = vi.fn(async () => ({ success: true }))
   closeRequested = undefined
-  Object.defineProperty(window, 'yauWriterAPI', {
+  Object.defineProperty(window, 'leekWriterAPI', {
     configurable: true,
     value: {
       invoke,
@@ -79,7 +79,7 @@ afterEach(async () => {
   useEditorStore.setState(originalEditorState)
   useProjectStore.setState(originalProjectState)
   useLocaleStore.setState(originalLocaleState)
-  Reflect.deleteProperty(window, 'yauWriterAPI')
+  Reflect.deleteProperty(window, 'leekWriterAPI')
 })
 
 describe('关窗时的退出确认', () => {

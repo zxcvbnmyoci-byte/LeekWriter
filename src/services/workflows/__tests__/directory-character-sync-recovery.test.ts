@@ -9,7 +9,7 @@ const session = { projectId: 'NovelA', leaseId: 'lease-NovelA', projectPath: 'C:
 
 function stubIpc(results: Record<string, unknown>) {
   vi.stubGlobal('window', {
-    yauWriterAPI: { invoke: vi.fn((channel: string) => Promise.resolve(results[channel])), on: vi.fn(), once: vi.fn(), send: vi.fn() },
+    leekWriterAPI: { invoke: vi.fn((channel: string) => Promise.resolve(results[channel])), on: vi.fn(), once: vi.fn(), send: vi.fn() },
   })
 }
 

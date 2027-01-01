@@ -195,7 +195,7 @@ pub fn create_draft_record(
 
 pub fn get_creative_variant_group(conn: &Connection, kind: &str, scope_key: &str) -> Value {
     let mut slots_map = serde_json::Map::new();
-    for slot in 1..=4i64 {
+    for slot in 1..=6i64 {
         let found: Option<(String, String, String)> = conn
             .query_row(
                 "SELECT title, content, updated_at FROM creative_variants WHERE kind = ?1 AND scope_key = ?2 AND slot = ?3",
@@ -300,8 +300,8 @@ pub(crate) fn finalize_variant(conn: &Connection, p: &Value) -> Result<Value, St
 }
 
 pub fn get_book_variant_word_stats(conn: &Connection) -> Value {
-    let mut draft_slot_totals: BTreeMap<i64, i64> = [(1, 0), (2, 0), (3, 0), (4, 0)].into();
-    let mut draft_slot_chapters: BTreeMap<i64, i64> = [(1, 0), (2, 0), (3, 0), (4, 0)].into();
+    let mut draft_slot_totals: BTreeMap<i64, i64> = (1..=6).map(|i| (i, 0)).collect();
+    let mut draft_slot_chapters: BTreeMap<i64, i64> = (1..=6).map(|i| (i, 0)).collect();
 
     if let Ok(mut stmt) = conn.prepare(
         "SELECT slot, content FROM creative_variants WHERE kind = 'draft' AND content != ''",
@@ -379,18 +379,8 @@ pub fn get_book_variant_word_stats(conn: &Connection) -> Value {
         "manuscriptChapterCount": manuscript_chapter_count,
         "finalizedChapterCount": finalized_chapter_count,
         "finalizedManuscriptWords": finalized_manuscript_words,
-        "draftSlotTotals": {
-            "1": draft_slot_totals[&1],
-            "2": draft_slot_totals[&2],
-            "3": draft_slot_totals[&3],
-            "4": draft_slot_totals[&4],
-        },
-        "draftSlotChapterCounts": {
-            "1": draft_slot_chapters[&1],
-            "2": draft_slot_chapters[&2],
-            "3": draft_slot_chapters[&3],
-            "4": draft_slot_chapters[&4],
-        },
+        "draftSlotTotals": draft_slot_totals,
+        "draftSlotChapterCounts": draft_slot_chapters,
         "draftAllSlotsTotalWords": draft_all_slots_total,
         "draftFinalizedTotalWords": draft_finalized_total,
     })
@@ -1075,7 +1065,7 @@ pub fn handle(state: &AppState, channel: &str, args: &[Value]) -> Result<Value, 
             let p = args.first().cloned().unwrap_or_else(|| json!({}));
             let kind = p.get("kind").and_then(|v| v.as_str()).unwrap_or("outline");
             let scope_key = p.get("scopeKey").and_then(|v| v.as_str()).unwrap_or("book");
-            let slot = p.get("slot").and_then(|v| v.as_i64()).unwrap_or(1);
+            let slot = p["slot"].as_i64().filter(|s| (1..=6).contains(s)).ok_or("INVALID_SLOT")?;
             let title = p.get("title").and_then(|v| v.as_str()).unwrap_or("");
             let content = p.get("content").and_then(|v| v.as_str()).unwrap_or("");
             let entry = save_creative_variant_slot(conn, kind, scope_key, slot, title, content)?;

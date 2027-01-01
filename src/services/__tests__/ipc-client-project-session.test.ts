@@ -12,7 +12,7 @@ beforeEach(() => {
   Object.defineProperty(globalThis, 'window', {
     configurable: true,
     value: {
-      yauWriterAPI: {
+      leekWriterAPI: {
         invoke,
         on: () => () => {},
         once: () => {},
@@ -43,8 +43,8 @@ describe('project-scoped IPC session transport', () => {
     })
 
     expect(ipc.isElectron).toBe(false)
-    await expect(ipc.invoke('fs:grant-write-file', 'grant-1', '正文.txt', '中文正文')).rejects.toThrow('yauWriterAPI 未就绪')
-    expect(() => ipc.send('window:close')).toThrow('yauWriterAPI 未就绪')
+    await expect(ipc.invoke('fs:grant-write-file', 'grant-1', '正文.txt', '中文正文')).rejects.toThrow('leekWriterAPI 未就绪')
+    expect(() => ipc.send('window:close')).toThrow('leekWriterAPI 未就绪')
     expect(invoke).not.toHaveBeenCalled()
   })
 

@@ -13,7 +13,7 @@ let root: Root
 let container: HTMLDivElement
 let invoke: ReturnType<typeof vi.fn>
 
-async function renderSection(section: 'proxy' | 'appearance' | 'yauwriter-mcp') {
+async function renderSection(section: 'proxy' | 'appearance' | 'leekwriter-mcp') {
   useLayoutStore.setState({ settingsSection: section })
   await act(async () => root.render(<StageSettings library={false} />))
 }
@@ -25,7 +25,7 @@ beforeEach(() => {
     if (channel === 'config:set') return { success: true }
     throw new Error(`Unexpected IPC channel: ${channel}`)
   })
-  Object.defineProperty(window, 'yauWriterAPI', {
+  Object.defineProperty(window, 'leekWriterAPI', {
     configurable: true,
     value: { invoke },
   })
@@ -37,7 +37,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   container.remove()
-  Reflect.deleteProperty(window, 'yauWriterAPI')
+  Reflect.deleteProperty(window, 'leekWriterAPI')
 })
 
 describe('settings persistence truthfulness', () => {
@@ -96,11 +96,11 @@ describe('settings persistence truthfulness', () => {
 
   it('reflects the actual MCP state when enabling succeeds or fails', async () => {
     invoke.mockImplementation(async (channel: string, enabled?: boolean) => {
-      if (channel === 'yauwriter-mcp:get-state') return { enabled: false, running: false }
-      if (channel === 'yauwriter-mcp:set-enabled') return { enabled, running: enabled }
+      if (channel === 'leekwriter-mcp:get-state') return { enabled: false, running: false }
+      if (channel === 'leekwriter-mcp:set-enabled') return { enabled, running: enabled }
       throw new Error(`Unexpected IPC channel: ${channel}`)
     })
-    await renderSection('yauwriter-mcp')
+    await renderSection('leekwriter-mcp')
     const toggle = page.getByRole('switch', { name: '启用 MCP' })
     await expect.element(toggle).not.toBeChecked()
     await act(async () => (toggle.element() as HTMLInputElement).click())

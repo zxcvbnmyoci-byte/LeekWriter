@@ -47,8 +47,7 @@ interface PersistedWriterData {
   volumeTitlesByProject: Record<string, Record<number, string>>
 }
 
-const STORAGE_KEY = 'yauwriter.writer-assistant.v1'
-const LEGACY_STORAGE_KEY = 'pagekin.writer-assistant.v1'
+const STORAGE_KEY = 'leekwriter.writer-assistant.v1'
 const IDLE_RESET_MS = 10 * 60_000
 
 const DEFAULT_WORD_RULES: CustomWordRule[] = [
@@ -71,7 +70,10 @@ export function todayDateKey(now = new Date()): string {
 
 function loadPersisted(): Partial<PersistedWriterData> {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY)
+    // Read-only upgrade fallback for unmigrated notes, volume titles and preferences.
+    const raw = localStorage.getItem(STORAGE_KEY)
+      ?? localStorage.getItem('yauwriter.writer-assistant.v1')
+      ?? localStorage.getItem('pagekin.writer-assistant.v1')
     if (!raw) return {}
     const parsed = JSON.parse(raw) as Partial<PersistedWriterData>
     return parsed && typeof parsed === 'object' ? parsed : {}

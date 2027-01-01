@@ -20,14 +20,14 @@ export const ALLOWED_INVOKE_CHANNELS: ReadonlySet<string> = new Set([
   'prompt:save-global',
   'prompt:delete-global',
 
-  // YauWriter Agent MCP 服务控制
-  'yauwriter-mcp:config',
-  'yauwriter-mcp:activity',
-  'yauwriter-mcp:lock',
-  'yauwriter-mcp:ack',
-  'yauwriter-mcp:pause',
-  'yauwriter-mcp:get-state',
-  'yauwriter-mcp:set-enabled',
+  // LeekWriter Agent MCP 服务控制
+  'leekwriter-mcp:config',
+  'leekwriter-mcp:activity',
+  'leekwriter-mcp:lock',
+  'leekwriter-mcp:ack',
+  'leekwriter-mcp:pause',
+  'leekwriter-mcp:get-state',
+  'leekwriter-mcp:set-enabled',
 
   // 作品项目管理与归档
   'project:create',
@@ -243,7 +243,7 @@ export const ALLOWED_INVOKE_CHANNELS: ReadonlySet<string> = new Set([
 export const ALLOWED_EVENT_CHANNELS: ReadonlySet<string> = new Set([
   'window:close-requested',
   'portable-export:progress',
-  'project:yauwriter-mcp-change',
+  'project:leekwriter-mcp-change',
 ])
 
 export const ALLOWED_SEND_CHANNELS: ReadonlySet<string> = new Set()

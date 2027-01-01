@@ -45,7 +45,7 @@ beforeEach(() => {
   })
   useAgentStore.setState({ resolveToolConfirmation, cancelGeneration })
   useProjectStore.setState({ currentProject: project as never })
-  Object.defineProperty(window, 'yauWriterAPI', {
+  Object.defineProperty(window, 'leekWriterAPI', {
     configurable: true,
     value: {
       invoke: invoke,

@@ -4,7 +4,7 @@ import { ArrowRight } from 'lucide-react'
 import { Button } from '../components/ui/Button'
 
 const meta = {
-  title: 'YauWriter UI/Button',
+  title: 'LeekWriter UI/Button',
   component: Button,
   tags: ['autodocs'],
   argTypes: {

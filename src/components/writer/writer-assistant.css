@@ -653,7 +653,7 @@
   line-height: var(--wa-line-height, 2.0) !important;
 }
 
-/* ================= 四稿并行（大纲/细纲/草稿 1-4）与对比定稿工坊 ================= */
+/* ================= 六稿并行（大纲/细纲/草稿 1-6）与对比定稿工坊 ================= */
 .wa-bp-variants-wrap {
   display: flex;
   flex-direction: column;
@@ -667,7 +667,33 @@
   gap: 6px;
 }
 
+.wa-quick-finals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 8px;
+}
+.wa-quick-finals .wa-editor-bar-btn {
+  height: 34px;
+  justify-content: center;
+  background: var(--surface);
+}
+.wa-quick-finals .wa-editor-bar-btn:not(:disabled):hover {
+  color: var(--accent);
+  border-color: currentColor;
+}
+.wa-quick-finals .wa-editor-bar-btn:disabled {
+  opacity: .5;
+  cursor: default;
+}
+.wa-variants-panel[data-kind="blueprint"] .wa-variants-textarea {
+  height: max(400px, calc(100dvh - 346px));
+  min-height: 320px;
+  font-size: 15px;
+  line-height: 1.85;
+  padding: 14px 16px;
+}
 .wa-variants-panel {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -725,7 +751,7 @@
 
 .wa-variants-tabs {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: 1.35fr repeat(6, minmax(0, 1fr));
   gap: 6px;
 }
 
@@ -762,6 +788,14 @@
   transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 
+@container (max-width: 760px) {
+  .wa-variants-panel .wa-variant-tab { padding-inline: 3px; gap: 3px; }
+  .wa-variant-tab-meta { display: none; }
+}
+@container (max-width: 520px) {
+  .wa-variants-tabs { grid-template-columns: 1.3fr repeat(3, minmax(0, 1fr)); }
+  .wa-variants-tabs .wa-variant-tab--final { grid-row: span 2; height: auto; }
+}
 .wa-variant-tab:hover {
   background: var(--sunken);
   color: var(--ink);
@@ -876,7 +910,7 @@
   gap: 6px;
 }
 
-/* 正文页草稿 1-4 切换条 */
+/* 正文页草稿 1-6 切换条 */
 .wa-draft-variants {
   display: flex;
   flex-direction: column;
@@ -970,7 +1004,7 @@
   color: var(--ink);
 }
 
-/* 右侧统计 Tab：正文总字数与草稿 1-4 总字数 */
+/* 右侧统计 Tab：正文总字数与草稿 1-6 总字数 */
 .wa-stat-hero {
   font-size: 24px;
   font-weight: 700;

@@ -19,7 +19,7 @@ describe('source contract normalization', () => {
   })
 
   it('reads CRLF source files as their canonical LF source before hashing', () => {
-    const fixtureRoot = mkdtempSync(join(tmpdir(), 'yauwriter-source-contract-'))
+    const fixtureRoot = mkdtempSync(join(tmpdir(), 'leekwriter-source-contract-'))
     const sourcePath = join(fixtureRoot, 'monitor.ps1')
     const canonicalSource = 'first\nsecond\n'
 

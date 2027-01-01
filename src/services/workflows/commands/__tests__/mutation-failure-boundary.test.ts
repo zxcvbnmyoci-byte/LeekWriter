@@ -206,7 +206,7 @@ function stubLlm(command: object, response: string): void {
 function stubVelaIpc(invoke: (channel: string, ...args: unknown[]) => Promise<unknown>): void {
   mainFixture = new ReviewRevisionRuntimeFixture(invoke)
   vi.stubGlobal('window', {
-    yauWriterAPI: {
+    leekWriterAPI: {
       invoke: (channel: string, ...args: unknown[]) => (
         channel === 'finalized-character:read-context'
           ? Promise.resolve({ contextId: 'synthetic-context', context: characterContexts.get((args[0] as { draftId: number }).draftId), originProjectId: characterContextOrigin })

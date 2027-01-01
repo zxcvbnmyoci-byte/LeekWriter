@@ -83,7 +83,7 @@ beforeEach(async () => {
     }
     throw new Error(`Unexpected IPC channel: ${channel}`)
   })
-  Object.defineProperty(window, 'yauWriterAPI', {
+  Object.defineProperty(window, 'leekWriterAPI', {
     configurable: true,
     value: {
       invoke,
@@ -107,7 +107,7 @@ afterEach(async () => {
   useLLMStore.setState({ defaultModelId: null, models: [], stageModelIds: {} })
   useLocaleStore.setState({ locale: 'zh-CN' })
   useLayoutStore.setState({ settingsOpen: false })
-  Reflect.deleteProperty(window, 'yauWriterAPI')
+  Reflect.deleteProperty(window, 'leekWriterAPI')
   Reflect.deleteProperty(navigator, 'clipboard')
 })
 

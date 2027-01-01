@@ -26,7 +26,7 @@ type Ask =
   | { kind: 'clear' }
 
 /**
- * 章节细纲阶段：左侧栏「章节细纲」提供章节目录，主区域专注「细纲定稿 + 细纲 1–4」对比精选与定稿。
+ * 章节细纲阶段：左侧栏「章节细纲」提供章节目录，主区域专注「细纲定稿 + 细纲 1–6」对比精选与定稿。
  * 定稿后同步写回当前章节的细纲记录，供正文页右侧辅助栏与外部 Agent（MCP）直接读取。
  */
 export default function StageBlueprint({ projectKey, initialChapterNumber, selectRequest }: {
@@ -203,7 +203,7 @@ export default function StageBlueprint({ projectKey, initialChapterNumber, selec
               scopeLabel={variantScopeLabel}
               projectKey={projectKey}
               initialSeedContent={seedContent}
-              rows={14}
+              rows={22}
               onFinalized={async (finalContent) => {
                 if (!useChapterScope || activeChapterNumber === undefined) return
                 if (selected) {

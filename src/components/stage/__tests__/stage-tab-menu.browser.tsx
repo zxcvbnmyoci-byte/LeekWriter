@@ -25,7 +25,7 @@ let root: Root | undefined
 let host: HTMLDivElement | undefined
 
 beforeEach(() => {
-  Object.defineProperty(window, 'yauWriterAPI', { configurable: true, value: { invoke: vi.fn(async () => { throw new Error('不应读写') }), on: () => () => {} } })
+  Object.defineProperty(window, 'leekWriterAPI', { configurable: true, value: { invoke: vi.fn(async () => { throw new Error('不应读写') }), on: () => () => {} } })
   useProjectStore.setState({ currentProject: { id: session.projectId, path: session.projectPath, sessionLease: session.leaseId, name: '灯塔', novelConfig: {} } as unknown as ProjectData })
   setActiveProjectSessionContext(session)
   useLocaleStore.setState({ locale: 'zh-CN' })

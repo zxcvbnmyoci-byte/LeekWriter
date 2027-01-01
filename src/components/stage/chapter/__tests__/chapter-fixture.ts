@@ -210,7 +210,7 @@ export function createChapterBackend() {
     }
   })
 
-  const install = () => Object.defineProperty(window, 'yauWriterAPI', {
+  const install = () => Object.defineProperty(window, 'leekWriterAPI', {
     configurable: true,
     value: { invoke, on: vi.fn(() => () => {}), once: vi.fn(), send: vi.fn(), setZoomLevel: vi.fn(), setZoomFactor: vi.fn(), getZoomLevel: vi.fn(() => 0) },
   })

@@ -26,7 +26,7 @@ let root: Root | undefined
 let host: HTMLDivElement | undefined
 
 beforeEach(() => {
-  Object.defineProperty(window, 'yauWriterAPI', { configurable: true, value: { on: () => () => {}, invoke: async () => { throw new Error('PROJECT_NOT_OPEN') } } })
+  Object.defineProperty(window, 'leekWriterAPI', { configurable: true, value: { on: () => () => {}, invoke: async () => { throw new Error('PROJECT_NOT_OPEN') } } })
   useProjectStore.setState({ currentProject: { id: session.projectId, path: session.projectPath, sessionLease: session.leaseId, name: '灯塔', novelConfig: {} } as unknown as ProjectData })
   setActiveProjectSessionContext(session)
   useLocaleStore.setState({ interfaceLocale: 'en-US', locale: 'en-US' })
@@ -51,7 +51,7 @@ it('采用进行中切换语言，采用前读到的旧结果晚到也不会让�
     await act(async () => held.splice(0, count).forEach(resume => resume()))
   }
   const suggestion = { field: 'genre', current: '', inferred: '科幻' }
-  Object.defineProperty(window, 'yauWriterAPI', { configurable: true, value: { on: () => () => {}, invoke: async (channel: string, ...args: unknown[]) => {
+  Object.defineProperty(window, 'leekWriterAPI', { configurable: true, value: { on: () => () => {}, invoke: async (channel: string, ...args: unknown[]) => {
     if (channel === 'db:import-run-effect-receipt-get') {
       return args[1] === 'global' ? { state: 'committed', effectReceipt: { mode: 'fill-empty', suggestions: [suggestion] } } : null
     }
@@ -87,7 +87,7 @@ it('采用进行中重新打开同一作品，旧会话的采用结束后不作�
   const core = { genre: '奇幻' }
   const held: Array<() => void> = []
   const hold = <T,>(value: () => T) => new Promise<T>(resolve => held.push(() => resolve(value())))
-  Object.defineProperty(window, 'yauWriterAPI', { configurable: true, value: { on: () => () => {}, invoke: async (channel: string, ...args: unknown[]) => {
+  Object.defineProperty(window, 'leekWriterAPI', { configurable: true, value: { on: () => () => {}, invoke: async (channel: string, ...args: unknown[]) => {
     if (channel === 'db:import-run-effect-receipt-get') {
       return args[1] === 'global' ? { state: 'committed', effectReceipt: { mode: 'fill-empty', suggestions: [{ field: 'genre', current: '', inferred: '科幻' }] } } : null
     }

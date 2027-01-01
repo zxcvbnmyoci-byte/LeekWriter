@@ -3,11 +3,11 @@ import { pluralEn } from '../../../shared/plural-en'
 import CopyAgentGuide from '../CopyAgentGuide'
 import { useEffect, useState } from 'react'
 import { useLocaleStore } from '../../../stores/locale-store'
-import type { WritingActivity, YauWriterMcpState } from '../../../shared/ipc-channels'
+import type { WritingActivity, LeekWriterMcpState } from '../../../shared/ipc-channels'
 import { ipc } from '../../../services/ipc-client'
 import { Check } from '../../ui/Check'
 
-const ERROR_COPY: Record<NonNullable<YauWriterMcpState['error']>, readonly [string, string]> = {
+const ERROR_COPY: Record<NonNullable<LeekWriterMcpState['error']>, readonly [string, string]> = {
   'port-in-use': ['MCP 端口已被占用。请释放端口后重新启用。', 'The MCP port is in use. Free the port and enable MCP again.'],
   'start-failed': ['MCP 启动失败。请检查本机端口和凭据文件。', 'MCP could not start. Check the local port and credential file.'],
   'save-failed': ['MCP 设置保存失败。请检查应用数据目录是否可写。', 'The MCP setting could not be saved. Check whether the app data folder is writable.'],
@@ -31,7 +31,7 @@ const ACTIONS: Record<string, readonly [string, string]> = {
   restore_chapter: ['恢复章节', 'Restore chapter'], import_knowledge: ['导入资料', 'Import knowledge'],
   save_knowledge: ['保存资料', 'Save knowledge'], reindex_knowledge: ['重建索引', 'Reindex knowledge'],
   add_reference: ['添加参考资料', 'Add reference'], set_image: ['更换图片', 'Set image'],
-  read_project: ['读取作品', 'Read book'], read_chapter: ['读取章节', 'Read chapter'],
+  create_book: ['新建作品', 'Create book'], read_project: ['读取作品', 'Read book'], read_chapter: ['读取章节', 'Read chapter'],
   read_writing_context: ['读取写作上下文', 'Read writing context'],
   read_creative_variants: ['读取候选版本', 'Read candidates'],
   read_characters: ['读取人物档案', 'Read characters'],
@@ -49,13 +49,13 @@ function ActivityLog() {
     let version = 0
     const refresh = () => {
       const request = ++version
-      void ipc.invoke('yauwriter-mcp:activity').then(items => {
+      void ipc.invoke('leekwriter-mcp:activity').then(items => {
         if (version !== request) return
         setEntries(Array.isArray(items) ? items : [])
         setFailed(false)
       }).catch(() => { if (version === request) setFailed(true) })
     }
-    const off = ipc.on('project:yauwriter-mcp-change', change => {
+    const off = ipc.on('project:leekwriter-mcp-change', change => {
       if (change.resource === 'activity') refresh()
     })
     refresh()
@@ -68,7 +68,7 @@ function ActivityLog() {
       {failed ? <p role="alert">{text('无法读取活动记录', 'Activity unavailable')}</p>
         : !entries.length ? <p className="stage-set-row-desc">{text('还没有写作记录', 'No writing activity yet')}</p>
           : <ol className="mcp-activity">{entries.map(({ at, book, action, chapter, delta, failed }, index) => {
-            const label = ACTIONS[action.replace(/^yauwriter_/, '')]
+            const label = ACTIONS[action.replace(/^leekwriter_/, '')]
             return <li key={at + '-' + index}>
               <time>{new Date(at).toLocaleTimeString()}</time>
               <span>{book}{chapter !== undefined && text(` · 第 ${chapter} 章`, ` · Ch. ${chapter}`)}</span>
@@ -80,15 +80,15 @@ function ActivityLog() {
   </section>
 }
 
-export default function YauWriterMcpSection() {
+export default function LeekWriterMcpSection() {
   const text = useLocaleStore(s => s.text)
-  const [state, setState] = useState<YauWriterMcpState>()
+  const [state, setState] = useState<LeekWriterMcpState>()
   const [saving, setSaving] = useState(false)
   const [unavailable, setUnavailable] = useState(false)
 
   useEffect(() => {
     let active = true
-    void ipc.invoke('yauwriter-mcp:get-state').then(
+    void ipc.invoke('leekwriter-mcp:get-state').then(
       result => { if (active) setState(result) },
       () => { if (active) setUnavailable(true) },
     )
@@ -99,7 +99,7 @@ export default function YauWriterMcpSection() {
     setSaving(true)
     setUnavailable(false)
     try {
-      setState(await ipc.invoke('yauwriter-mcp:set-enabled', enabled))
+      setState(await ipc.invoke('leekwriter-mcp:set-enabled', enabled))
     } catch {
       setUnavailable(true)
     } finally {

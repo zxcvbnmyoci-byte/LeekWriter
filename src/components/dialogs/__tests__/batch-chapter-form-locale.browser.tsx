@@ -13,7 +13,7 @@ import { useBatchChapterForm } from '../use-batch-chapter-form'
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const SESSION = { projectId: 'lighthouse', leaseId: 'lease-1', projectPath: 'C:\\novels\\lighthouse' }
-const win = window as unknown as { yauWriterAPI?: { invoke: (channel: string) => Promise<unknown>; on: () => () => void } }
+const win = window as unknown as { leekWriterAPI?: { invoke: (channel: string) => Promise<unknown>; on: () => () => void } }
 const replies: Record<string, unknown> = {
   'db:draft-authority-sequence': { status: 'ok', nextChapterNumber: 1, gaps: [], finalizedChapterNumbers: [] },
   'db:consistency-exemption-list': [],
@@ -39,7 +39,7 @@ function Probe() {
 }
 
 beforeEach(() => {
-  win.yauWriterAPI = {
+  win.leekWriterAPI = {
     invoke: async (channel) => {
       if (channel in replies) return replies[channel]
       throw new Error(`unexpected ${channel}`)
@@ -58,7 +58,7 @@ afterEach(async () => {
   host?.remove()
   root = undefined
   host = undefined
-  delete win.yauWriterAPI
+  delete win.leekWriterAPI
   setActiveProjectSessionContext(null)
   useProjectStore.setState({ currentProject: null })
   useLocaleStore.setState(initialLocale, true)

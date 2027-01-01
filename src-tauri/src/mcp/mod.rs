@@ -3,6 +3,8 @@ mod images;
 mod finalize;
 pub(crate) mod mode;
 mod context;
+mod new_book;
+mod candidates;
 
 use std::fs;
 use std::net::SocketAddr;
@@ -48,7 +50,7 @@ struct McpHttpState {
 }
 
 pub fn resolve_mcp_port() -> u16 {
-    std::env::var("YAUWRITER_MCP_PORT")
+    std::env::var("LEEKWRITER_MCP_PORT")
         .ok()
         .and_then(|s| s.parse::<u16>().ok())
         .filter(|p| *p >= 1024)
@@ -56,11 +58,11 @@ pub fn resolve_mcp_port() -> u16 {
 }
 
 pub fn token_file_path() -> PathBuf {
-    let home = std::env::var("HOME")
-        .or_else(|_| std::env::var("USERPROFILE"))
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| std::env::temp_dir());
-    home.join(".yauwriter-mcp-token")
+    // On Windows a client may set HOME to its own shell directory.
+    let home = directories::BaseDirs::new()
+        .map(|dirs| dirs.home_dir().to_path_buf())
+        .unwrap_or_else(std::env::temp_dir);
+    home.join(".leekwriter-mcp-token")
 }
 
 fn generate_hex_token_64() -> String {
@@ -75,11 +77,11 @@ fn lock_to_view_json(lock: &WritingLockState) -> Value {
 pub fn format_mcp_config_json(executable_path: &Path, port: u16) -> String {
     let config = json!({
         "mcpServers": {
-            "yauwriter": {
+            "leekwriter": {
                 "command": executable_path.to_string_lossy().to_string(),
                 "args": ["--mcp-stdio"],
                 "env": {
-                    "YAUWRITER_MCP_PORT": port.to_string()
+                    "LEEKWRITER_MCP_PORT": port.to_string()
                 }
             }
         }
@@ -125,7 +127,7 @@ fn expire_stale_writing_lock(app: &AppHandle, state: &AppState) {
 }
 
 fn emit_mcp_change(app: &AppHandle, payload: Value) {
-    let _ = app.emit("project:yauwriter-mcp-change", payload);
+    let _ = app.emit("project:leekwriter-mcp-change", payload);
 }
 
 fn current_session_json(state: &AppState) -> Option<(Value, String)> {
@@ -144,42 +146,36 @@ fn current_session_json(state: &AppState) -> Option<(Value, String)> {
 pub async fn start_server(app: &AppHandle, state: &AppState) -> Result<(), &'static str> {
     {
         let mut inner = state.inner.lock().map_err(|_| "start-failed")?;
-        if inner.mcp_server.is_some() || inner.mcp_starting {
+        if !inner.mcp_enabled || inner.mcp_server.is_some() || inner.mcp_starting {
             return Ok(());
         }
         inner.mcp_starting = true;
     }
 
-    let clear_starting = |st: &AppState| {
-        if let Ok(mut inner) = st.inner.lock() {
-            inner.mcp_starting = false;
-        }
-    };
-
     let port = resolve_mcp_port();
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
-    let listener = match TcpListener::bind(addr).await {
-        Ok(l) => l,
-        Err(e) => {
-            clear_starting(state);
-            return Err(if e.kind() == std::io::ErrorKind::AddrInUse {
-                "port-in-use"
-            } else {
-                "start-failed"
-            });
-        }
-    };
-
+    let bound = TcpListener::bind(addr).await;
+    // Recheck the user's switch after the asynchronous bind. Only publish the
+    // credential and the handle together, while the service is still enabled.
+    let mut inner = state.inner.lock().map_err(|_| "start-failed")?;
+    inner.mcp_starting = false;
+    if !inner.mcp_enabled {
+        return Ok(());
+    }
+    let listener = bound.map_err(|error| {
+        let code = if error.kind() == std::io::ErrorKind::AddrInUse {
+            "port-in-use"
+        } else {
+            "start-failed"
+        };
+        inner.mcp_error = Some(code.into());
+        code
+    })?;
     let token = generate_hex_token_64();
     let token_path = token_file_path();
-    if fs::write(&token_path, &token).is_err() {
-        clear_starting(state);
+    if write_bridge_token(&token_path, &token).is_err() {
+        inner.mcp_error = Some("start-failed".into());
         return Err("start-failed");
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = fs::set_permissions(&token_path, fs::Permissions::from_mode(0o600));
     }
 
     let (tx, rx) = oneshot::channel::<()>();
@@ -218,29 +214,64 @@ pub async fn start_server(app: &AppHandle, state: &AppState) -> Result<(), &'sta
         let _ = tick_tx.send(());
     });
 
-    if let Ok(mut inner) = state.inner.lock() {
-        inner.mcp_server = Some(McpServerHandle {
-            shutdown_tx: tx,
-            port,
-            token,
-        });
-        inner.mcp_starting = false;
+    inner.mcp_server = Some(McpServerHandle {
+        shutdown_tx: tx,
+        port,
+        token,
+    });
+    if inner.mcp_error.as_deref() != Some("save-failed") {
         inner.mcp_error = None;
     }
     Ok(())
 }
 
+fn write_bridge_token(path: &Path, token: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    let tmp = path.with_extension(format!("tmp-{}", Uuid::new_v4()));
+    let mut opts = fs::OpenOptions::new();
+    opts.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    let mut file = opts.open(&tmp)?;
+    let written = file.write_all(token.as_bytes());
+    drop(file);
+    let result = written.and_then(|_| fs::rename(&tmp, path));
+    if result.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    result
+}
+
+fn remove_bridge_token(path: &Path, token: &str) {
+    if fs::read_to_string(path).as_deref().ok() == Some(token) {
+        let _ = fs::remove_file(path);
+    }
+}
+
+#[test]
+fn only_the_current_server_removes_its_credential() {
+    let path = std::env::temp_dir().join(Uuid::new_v4().to_string());
+    write_bridge_token(&path, "first").unwrap();
+    write_bridge_token(&path, "second").unwrap();
+    remove_bridge_token(&path, "first");
+    assert_eq!(fs::read_to_string(&path).unwrap(), "second");
+    remove_bridge_token(&path, "second");
+    assert!(!path.exists());
+}
+
 pub fn stop_server(app: &AppHandle, state: &AppState) {
     let had_lock = if let Ok(mut inner) = state.inner.lock() {
-        inner.mcp_starting = false;
         if let Some(handle) = inner.mcp_server.take() {
+            remove_bridge_token(&token_file_path(), &handle.token);
             let _ = handle.shutdown_tx.send(());
         }
         inner.writing_lock.take().is_some()
     } else {
         false
     };
-    let _ = fs::remove_file(token_file_path());
     if had_lock {
         emit_mcp_change(app, json!({ "resource": "writing", "lock": Value::Null }));
     }
@@ -268,44 +299,38 @@ pub async fn handle_ipc(
     args: &[Value],
 ) -> Result<Value, String> {
     match channel {
-        "yauwriter-mcp:get-state" => Ok(mcp_state_json(state)),
-        "yauwriter-mcp:set-enabled" => {
+        "leekwriter-mcp:get-state" => Ok(mcp_state_json(state)),
+        "leekwriter-mcp:set-enabled" => {
             let enabled = args.first().and_then(|v| v.as_bool()).unwrap_or(false);
             {
                 let mut inner = state.inner.lock().map_err(|e| e.to_string())?;
                 inner.mcp_enabled = enabled;
                 if let Some(obj) = inner.config.as_object_mut() {
-                    obj.insert("yauwriterMcpEnabled".into(), json!(enabled));
+                    obj.insert("leekwriterMcpEnabled".into(), json!(enabled));
                 }
-                if AppState::persist_config(&inner).is_err() {
-                    inner.mcp_error = Some("save-failed".into());
-                }
+                inner.mcp_error = AppState::persist_config(&inner).err().map(|_| "save-failed".into());
             }
             if enabled {
-                if let Err(code) = start_server(app, state).await {
-                    if let Ok(mut inner) = state.inner.lock() {
-                        inner.mcp_error = Some(code.into());
-                    }
-                }
+                let _ = start_server(app, state).await;
             } else {
                 stop_server(app, state);
-                if let Ok(mut inner) = state.inner.lock() {
-                    inner.mcp_error = None;
-                }
             }
             Ok(mcp_state_json(state))
         }
-        "yauwriter-mcp:config" => {
-            let exe_path = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("leekwriter"));
+        "leekwriter-mcp:config" => {
+            let exe_path = std::env::current_exe().map_err(|_| "MCP_EXECUTABLE_UNAVAILABLE")?;
+            if !exe_path.is_absolute() || !exe_path.is_file() || exe_path.to_str().is_none() {
+                return Err("MCP_EXECUTABLE_UNAVAILABLE".into());
+            }
             let port = resolve_mcp_port();
             Ok(json!(format_mcp_config_json(&exe_path, port)))
         }
-        "yauwriter-mcp:activity" => {
+        "leekwriter-mcp:activity" => {
             let inner = state.inner.lock().map_err(|e| e.to_string())?;
             let list: Vec<WritingActivity> = inner.writing_activity.iter().cloned().collect();
             serde_json::to_value(list).map_err(|e| e.to_string())
         }
-        "yauwriter-mcp:lock" => {
+        "leekwriter-mcp:lock" => {
             expire_stale_writing_lock(app, state);
             let inner = state.inner.lock().map_err(|e| e.to_string())?;
             if let Some(lock) = &inner.writing_lock {
@@ -314,7 +339,7 @@ pub async fn handle_ipc(
                 Ok(Value::Null)
             }
         }
-        "yauwriter-mcp:ack" => {
+        "leekwriter-mcp:ack" => {
             let id = args.first().and_then(|v| v.as_str()).unwrap_or("");
             let accepted = args.get(1).and_then(|v| v.as_bool()).unwrap_or(false);
             let updated_lock = {
@@ -345,7 +370,7 @@ pub async fn handle_ipc(
             }
             Ok(Value::Null)
         }
-        "yauwriter-mcp:pause" => {
+        "leekwriter-mcp:pause" => {
             let id = args.first().and_then(|v| v.as_str()).unwrap_or("");
             let matched = {
                 let mut inner = state.inner.lock().map_err(|e| e.to_string())?;
@@ -396,7 +421,7 @@ async fn handle_mcp_http(
     }
 
     let writer = headers
-        .get("x-yauwriter-writer")
+        .get("x-leekwriter-writer")
         .and_then(|v| v.to_str().ok())
         .map(str::trim)
         .filter(|s| !s.is_empty())
@@ -481,33 +506,34 @@ pub fn tool_definitions() -> Value {
     json!([
         finalize::definition(),
         mode::definition(),
+        new_book::definition(),
         {
-            "name": "yauwriter_read_project",
+            "name": "leekwriter_read_project",
             "description": "Read the book, session, setup and first 200 blueprint summaries. nextChapterNumber follows the highest chapter with prose, including working drafts. An introduction is unnumbered; request its text with includeIntroduction.",
             "inputSchema": { "type": "object", "properties": {"includeIntroduction":{"type":"boolean","default":false}} }
         },
         {
-            "name": "yauwriter_begin_writing",
-            "description": "Start collaboration without finalization, or reuse an existing handoff. Prefer yauwriter_set_mode to select the mode requested in chat.",
+            "name": "leekwriter_begin_writing",
+            "description": "Start collaboration without finalization, or reuse an existing handoff. Prefer leekwriter_set_mode to select the mode requested in chat.",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
-            "name": "yauwriter_writing_heartbeat",
+            "name": "leekwriter_writing_heartbeat",
             "description": "Refresh the active writing lock heartbeat.",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
-            "name": "yauwriter_pause_writing",
+            "name": "leekwriter_pause_writing",
             "description": "Pause and release the writing lock.",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
-            "name": "yauwriter_finish_writing",
+            "name": "leekwriter_finish_writing",
             "description": "Finish writing and release the writing lock.",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
-            "name": "yauwriter_read_chapter",
+            "name": "leekwriter_read_chapter",
             "description": "Read blueprint, draft and writingContext by chapterNumber. Prefers finalized prose over working drafts. Check draft.status and draft.draftRevision.",
             "inputSchema": {
                 "type": "object",
@@ -516,8 +542,8 @@ pub fn tool_definitions() -> Value {
             }
         },
         {
-            "name": "yauwriter_save_draft",
-            "description": "Create or update a chapter's working draft (and optionally update its title). To change existing working prose, pass expectedRevision from workingDraft.draftRevision or draft.draftRevision in yauwriter_read_chapter.",
+            "name": "leekwriter_save_draft",
+            "description": "Create or update a chapter's working draft. In wish mode the text is also saved to a numbered slot, returned as slot. To change existing working prose, pass expectedRevision from workingDraft.draftRevision or draft.draftRevision in leekwriter_read_chapter.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -530,7 +556,7 @@ pub fn tool_definitions() -> Value {
             }
         },
         {
-            "name": "yauwriter_add_chapter",
+            "name": "leekwriter_add_chapter",
             "description": "Append a new chapter with optional title, blueprint notes, and initial content.",
             "inputSchema": {
                 "type": "object",
@@ -543,8 +569,8 @@ pub fn tool_definitions() -> Value {
             }
         },
         {
-            "name": "yauwriter_read_creative_variants",
-            "description": "Read the 4 candidate slots (1-4) and finalized record for outline, blueprint, or draft.",
+            "name": "leekwriter_read_creative_variants",
+            "description": "Read six slots for outline/book, blueprint/book, blueprint/chapter:N or draft/chapter:N. Check prose finals with leekwriter_read_chapter.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -555,14 +581,15 @@ pub fn tool_definitions() -> Value {
             }
         },
         {
-            "name": "yauwriter_save_creative_variant",
-            "description": "Save a candidate version into slot 1, 2, 3, or 4 for outline, blueprint, or chapter draft.",
+            "name": "leekwriter_save_creative_variant",
+            "description": "Save a draft in slot 1-6 for outline, blueprint, or prose. Use empty slots. For edits pass expectedRevision from the matching slot in leekwriter_read_creative_variants. Returns variant.slot.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "kind": { "type": "string", "enum": ["outline", "blueprint", "draft"] },
                     "scopeKey": { "type": "string" },
-                    "slot": { "type": "integer", "minimum": 1, "maximum": 4 },
+                    "slot": { "type": "integer", "minimum": 1, "maximum": 6 },
+                    "expectedRevision": {"type":"string"},
                     "title": { "type": "string" },
                     "content": { "type": "string" }
                 },
@@ -570,7 +597,7 @@ pub fn tool_definitions() -> Value {
             }
         },
         {
-            "name": "yauwriter_set_image",
+            "name": "leekwriter_set_image",
             "description": "With writing lock, replace a cover (800x1200) or avatar (320x320) from base64 JPEG, PNG or WebP up to 4 MiB. Center crop and normalize to JPEG. For avatar use characterId from read_characters.",
             "inputSchema": {"type":"object","required":["kind","base64"],"properties":{
                 "kind":{"type":"string","enum":["cover","avatar"]},
@@ -578,13 +605,13 @@ pub fn tool_definitions() -> Value {
             }}
         },
         {
-            "name": "yauwriter_save_outline",
+            "name": "leekwriter_save_outline",
             "description": "Update project core outline fields (premise, worldbuilding, synopsis, coreOutline, worldSetting, protagonistProfile, goldenFinger, globalGuidance).",
             "inputSchema": outline_schema
         },
         {
-            "name": "yauwriter_save_blueprint",
-            "description": "Create or update a chapter blueprint (title, purpose, keyEvents, suspenseHook, userGuidance, notes).",
+            "name": "leekwriter_save_blueprint",
+            "description": "Create or update a chapter blueprint (title, purpose, keyEvents, suspenseHook, userGuidance, notes). Wish mode saves a numbered blueprint draft and returns slot.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -600,12 +627,12 @@ pub fn tool_definitions() -> Value {
             }
         },
         {
-            "name": "yauwriter_read_characters",
+            "name": "leekwriter_read_characters",
             "description": "Read the complete character roster including personality, relationships, and currentState.",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
-            "name": "yauwriter_save_character",
+            "name": "leekwriter_save_character",
             "description": "Update by canonical name. Set currentState.updatedAtChapter with changes. If supplied, relationships replaces all outgoing ties. Include the complete list of {target, relation} objects using existing names.",
             "inputSchema": {
                 "type": "object",
@@ -628,8 +655,8 @@ pub fn tool_definitions() -> Value {
             }
         },
         {
-            "name": "yauwriter_read_chapter_codex",
-            "description": "Match names and aliases in the current finalized chapter or supplied text. Pass chapterNumber to omit later character state. Use yauwriter_read_writing_context for world rules and local references.",
+            "name": "leekwriter_read_chapter_codex",
+            "description": "Match names and aliases in the current finalized chapter or supplied text. Pass chapterNumber to omit later character state. Use leekwriter_read_writing_context for world rules and local references.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -639,12 +666,12 @@ pub fn tool_definitions() -> Value {
             }
         },
         {
-            "name": "yauwriter_read_plot",
+            "name": "leekwriter_read_plot",
             "description": "Read narrative threads (foreshadowing) and the plot tree snapshot.",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
-            "name": "yauwriter_save_plot_tree",
+            "name": "leekwriter_save_plot_tree",
             "description": "Read and merge before replacing the complete snapshot. Provide nonempty tracks with title, startChapter, endChapter, optional id, role (main/subplot), summary and events. Each event needs chapterNumber and summary. Use planned by default. Only mark occurred with finalized evidence.",
             "inputSchema": {
                 "type": "object",
@@ -653,7 +680,7 @@ pub fn tool_definitions() -> Value {
             }
         },
         {
-            "name": "yauwriter_save_thread",
+            "name": "leekwriter_save_thread",
             "description": "Create a thread plan or update it by id. Omitted optional fields are preserved.",
             "inputSchema": {
                 "type": "object",
@@ -669,7 +696,7 @@ pub fn tool_definitions() -> Value {
             }
         },
         {
-            "name": "yauwriter_confirm_thread_event",
+            "name": "leekwriter_confirm_thread_event",
             "description": "Confirm a foreshadowing/narrative thread progression event (planted, progressing, resolved, abandoned) with a verbatim excerpt (up to 240 characters) from the current finalized draft.",
             "inputSchema": {
                 "type": "object",
@@ -684,7 +711,7 @@ pub fn tool_definitions() -> Value {
             }
         },
         {
-            "name": "yauwriter_open_view",
+            "name": "leekwriter_open_view",
             "description": "Navigate the LeekWriter UI to a specific view (setup, architecture, blueprint, manuscript, chapter, characters, plot, threads, knowledge, etc.).",
             "inputSchema": {
                 "type": "object",
@@ -704,14 +731,14 @@ pub fn tool_definitions() -> Value {
             }
         },
         {
-            "name": "yauwriter_add_reference",
+            "name": "leekwriter_add_reference",
             "description":"Add a text document to this book's local searchable library with the writing lock.",
             "inputSchema":{"type":"object","required":["title","content"],"properties":{
                 "title":{"type":"string"},"content":{"type":"string","maxLength":250000}
             }}
         },
         {
-            "name": "yauwriter_read_writing_context",
+            "name": "leekwriter_read_writing_context",
             "description": "Read before drafting or revising. Get setup, approved outline and plans, separate finalizedHistory and provisional workingHistory, cast and relationships, open/due threads with this chapter's assignments, plot tracks and local reference hits. Defaults to the next chapter.",
             "inputSchema": {
                 "type": "object",
@@ -728,18 +755,18 @@ pub fn tool_definitions() -> Value {
 fn is_write_tool(name: &str) -> bool {
     matches!(
         name,
-        "yauwriter_finalize"
-            | "yauwriter_save_draft"
-            | "yauwriter_add_chapter"
-            | "yauwriter_save_creative_variant"
-            | "yauwriter_add_reference"
-            | "yauwriter_set_image"
-            | "yauwriter_save_outline"
-            | "yauwriter_save_blueprint"
-            | "yauwriter_save_character"
-            | "yauwriter_save_plot_tree"
-            | "yauwriter_save_thread"
-            | "yauwriter_confirm_thread_event"
+        "leekwriter_finalize"
+            | "leekwriter_save_draft"
+            | "leekwriter_add_chapter"
+            | "leekwriter_save_creative_variant"
+            | "leekwriter_add_reference"
+            | "leekwriter_set_image"
+            | "leekwriter_save_outline"
+            | "leekwriter_save_blueprint"
+            | "leekwriter_save_character"
+            | "leekwriter_save_plot_tree"
+            | "leekwriter_save_thread"
+            | "leekwriter_confirm_thread_event"
     )
 }
 
@@ -831,7 +858,7 @@ async fn begin_writing_with_handshake(
     };
 
     // Signal renderer (`agent-writing.ts`) with `preparing: true` so it checks unsaved edits,
-    // closes the book to the library, and responds via `yauwriter-mcp:ack`.
+    // closes the book to the library, and responds via `leekwriter-mcp:ack`.
     emit_mcp_change(app, json!({ "resource": "writing", "lock": lock_view }));
 
     let accepted = tokio::time::timeout(Duration::from_secs(12), ack_rx)
@@ -887,10 +914,10 @@ pub async fn execute_mcp_tool(
     name: &str,
     args: &Value,
 ) -> Result<Value, String> {
-    if name == "yauwriter_begin_writing" {
+    if name == "leekwriter_begin_writing" {
         return begin_writing_with_handshake(app, state, writer, None).await;
     }
-    if name == "yauwriter_set_mode" {
+    if name == "leekwriter_set_mode" {
         let request = mode::Request::parse(args)?;
         return begin_writing_with_handshake(app, state, writer, Some(request)).await;
     }
@@ -926,8 +953,13 @@ pub fn execute_mcp_tool_sync(
     let mut inner = state.inner.lock().map_err(|e| e.to_string())?;
     let expired_before = expire_stale_writing_lock_in_memory(&mut inner, Utc::now());
 
+    if name == "leekwriter_create_book" {
+        let result = new_book::documents().and_then(|dir| new_book::create(&mut inner, writer, args, &dir));
+        return Ok((result, expired_before));
+    }
+
     // Handle lock lifecycle commands first (they don't require open_project).
-    if name == "yauwriter_writing_heartbeat" {
+    if name == "leekwriter_writing_heartbeat" {
         let ok = if let Some(lock) = inner.writing_lock.as_mut() {
             if lock.writer == writer && lock.acknowledged {
                 lock.last_activity_at = now_iso();
@@ -944,8 +976,8 @@ pub fn execute_mcp_tool_sync(
         return Ok((Ok((json!({ "ok": true }), None)), expired_before));
     }
 
-    if name == "yauwriter_pause_writing" || name == "yauwriter_finish_writing" {
-        let action_label = if name == "yauwriter_pause_writing" { "paused" } else { "finished" };
+    if name == "leekwriter_pause_writing" || name == "leekwriter_finish_writing" {
+        let action_label = if name == "leekwriter_pause_writing" { "paused" } else { "finished" };
         if let Some(lock) = inner.writing_lock.as_ref() {
             if lock.writer != writer {
                 return Ok((Err("WRITING_LOCK_HELD_BY_ANOTHER_AGENT".into()), expired_before));
@@ -977,7 +1009,7 @@ pub fn execute_mcp_tool_sync(
         _ => {
             if is_write_tool(name) {
                 return Ok((
-                    Err("WRITING_LOCK_REQUIRED: Call yauwriter_begin_writing and wait for handoff before modifying the book.".into()),
+                    Err("WRITING_LOCK_REQUIRED: Verify the book with leekwriter_read_project and use leekwriter_set_mode before modifying it.".into()),
                     expired_before,
                 ));
             }
@@ -1014,11 +1046,13 @@ pub fn execute_mcp_tool_sync(
         "projectPath": project_path,
     });
 
+    let wish = uses_locked_db && inner.writing_lock.as_ref().is_some_and(|lock|
+        mode::label(lock.finalization_access) == "wish");
     let mut word_delta: Option<i64> = None;
 
     let result: Result<(Value, Option<Value>), String> = (|| -> Result<(Value, Option<Value>), String> {
         match name {
-        "yauwriter_read_project" => {
+        "leekwriter_read_project" => {
             let core = read_project_core_value(db_ref).unwrap_or_else(|| json!({}));
             let tbl = draft_table_name(db_ref);
             let chapter_count: i64 = db_ref
@@ -1062,7 +1096,7 @@ pub fn execute_mcp_tool_sync(
             Ok((result,None))
         }
 
-        "yauwriter_read_chapter" => {
+        "leekwriter_read_chapter" => {
             let ch = args["chapterNumber"].as_i64().filter(|n| (1..=9_007_199_254_740_991).contains(n)).ok_or("INVALID_CHAPTER_NUMBER")?;
             let bp = db_ref
                 .query_row(
@@ -1094,7 +1128,7 @@ pub fn execute_mcp_tool_sync(
             ))
         }
 
-        "yauwriter_finalize" => {
+        "leekwriter_finalize" => {
             let lock = inner.writing_lock.as_ref().ok_or("WRITING_LOCK_REQUIRED")?;
             finalize::run(lock,args).map(|v| {
                 let resource=match v["kind"].as_str() {
@@ -1106,14 +1140,14 @@ pub fn execute_mcp_tool_sync(
             })
         }
 
-        "yauwriter_save_draft" => {
+        "leekwriter_save_draft" => {
             let ch = args["chapterNumber"].as_i64().filter(|n| (1..=9_007_199_254_740_991).contains(n)).ok_or("INVALID_CHAPTER_NUMBER")?;
             let content = args["content"].as_str().ok_or("DRAFT_CONTENT_REQUIRED")?;
             let expected_rev = args
                 .get("expectedRevision")
                 .and_then(|v| v.as_str())
                 .filter(|s| !s.trim().is_empty());
-            let title_opt = args.get("title").and_then(|v| v.as_str());
+            let title_opt = args.get("title").and_then(Value::as_str).filter(|s| !s.trim().is_empty());
             let wc = count_draft_units(content);
             let tbl = draft_table_name(db_ref);
             let existing: Option<(i64, i64, i64, i64, String)> = db_ref
@@ -1138,7 +1172,7 @@ pub fn execute_mcp_tool_sync(
                 if let Some((did, ver, _, _, ref old_body)) = existing {
                     let current_rev = compute_draft_revision(did, ver, old_body);
                     if exp != current_rev {
-                        return Err("DRAFT_REVISION_CONFLICT: Reread the chapter with yauwriter_read_chapter before saving.".into());
+                        return Err("DRAFT_REVISION_CONFLICT: Reread the chapter with leekwriter_read_chapter before saving.".into());
                     }
                 } else {
                     let finalized_baseline: Option<(i64, i64, String)> = db_ref
@@ -1158,7 +1192,7 @@ pub fn execute_mcp_tool_sync(
                         .as_ref()
                         .is_some_and(|(did, ver, body)| exp == compute_draft_revision(*did, *ver, body));
                     if !baseline_matches {
-                        return Err("DRAFT_REVISION_CONFLICT: Reread the chapter with yauwriter_read_chapter before saving.".into());
+                        return Err("DRAFT_REVISION_CONFLICT: Reread the chapter with leekwriter_read_chapter before saving.".into());
                     }
                 }
             }
@@ -1171,8 +1205,14 @@ pub fn execute_mcp_tool_sync(
                     params![ch, title],
                 )
                 .map_err(|e| e.to_string())?;
+            } else {
+                // Direct-to-prose writing still needs a chapter in the sidebar.
+                candidates::ensure_chapter(&tx, ch)?;
             }
-            let (draft_id, ver) = if let Some((did, ver, cid, old_wc, _)) = existing {
+            let (draft_id, ver) = if let Some((did, ver, cid, old_wc, old_body)) = existing {
+                if wish && old_body != content {
+                    candidates::store(&tx, "draft", &format!("chapter:{ch}"), &old_body)?;
+                }
                 word_delta = Some(wc - old_wc);
                 tx.execute("UPDATE contents SET body = ?1 WHERE id = ?2", params![content, cid])
                     .map_err(|e| e.to_string())?;
@@ -1190,6 +1230,10 @@ pub fn execute_mcp_tool_sync(
                     .unwrap_or(1);
                 (did, ver)
             };
+            let slot = if wish {
+                if content.trim().is_empty() { return Err("VARIANT_CONTENT_REQUIRED".into()); }
+                candidates::store(&tx,"draft",&format!("chapter:{ch}"),content)?
+            } else { None };
             tx.commit().map_err(|e| e.to_string())?;
             let new_rev = compute_draft_revision(draft_id, ver, content);
             Ok((
@@ -1198,13 +1242,13 @@ pub fn execute_mcp_tool_sync(
                     "draftId": draft_id,
                     "chapterNumber": ch,
                     "wordCount": wc,
-                    "draftRevision": new_rev,
+                    "draftRevision": new_rev, "slot":slot,
                 }),
                 Some(json!({ "resource": "drafts", "draftId": draft_id, "projectSession": session_json })),
             ))
         }
 
-        "yauwriter_add_chapter" => {
+        "leekwriter_add_chapter" => {
             let tbl = draft_table_name(db_ref);
             let max_bp: i64 = db_ref
                 .query_row("SELECT COALESCE(MAX(chapter_number), 0) FROM blueprints", [], |r| r.get(0))
@@ -1232,28 +1276,27 @@ pub fn execute_mcp_tool_sync(
             upsert_blueprint_one(&tx, &bp)?;
             let content = args.get("content").and_then(|v| v.as_str()).unwrap_or("");
             let draft_id = create_draft_record(&tx, ch, "write", content)?;
+            let scope = format!("chapter:{ch}");
+            let (slot,blueprint_slot) = if wish {
+                (candidates::store(&tx,"draft",&scope,content)?,candidates::store(&tx,"blueprint",&scope,&candidates::plan(args))?)
+            }else{(None,None)};
             tx.commit().map_err(|e|e.to_string())?;
             Ok((
-                json!({ "success": true, "chapterNumber": ch, "draftId": draft_id, "title": title }),
+                json!({ "success": true, "chapterNumber": ch, "draftId": draft_id, "title": title, "slot":slot, "blueprintSlot":blueprint_slot }),
                 Some(json!({ "resource": "drafts", "draftId": draft_id, "projectSession": session_json })),
             ))
         }
 
-        "yauwriter_read_creative_variants" => {
+        "leekwriter_read_creative_variants" => {
             let kind = args["kind"].as_str().ok_or("VARIANT_KIND_REQUIRED")?;
             let scope = args["scopeKey"].as_str().ok_or("VARIANT_SCOPE_REQUIRED")?;
+            finalize::chapter_number(kind, scope).map_err(|_| "INVALID_VARIANT_SCOPE")?;
             Ok((finalize::variants(db_ref, kind, scope), None))
         }
 
-        "yauwriter_save_creative_variant" => {
+        "leekwriter_save_creative_variant" => {
             let kind = args["kind"].as_str().ok_or("VARIANT_KIND_REQUIRED")?;
-            let scope = args["scopeKey"].as_str().ok_or("VARIANT_SCOPE_REQUIRED")?;
-            finalize::chapter_number(kind, scope)?;
-            let slot = args["slot"].as_i64().filter(|n| (1..=4).contains(n)).ok_or("INVALID_SLOT")?;
-            let title = args.get("title").and_then(|v| v.as_str()).unwrap_or("");
-            let content = args["content"].as_str().ok_or("VARIANT_CONTENT_REQUIRED")?;
-            let mut saved = save_creative_variant_slot(db_ref, kind, scope, slot, title, content)?;
-            finalize::add_revision(&mut saved);
+            let saved = candidates::save(db_ref,args,wish)?;
             let resource = match kind {
                 "outline" => "outline",
                 "blueprint" => "blueprints",
@@ -1265,12 +1308,12 @@ pub fn execute_mcp_tool_sync(
             ))
         }
 
-        "yauwriter_set_image" => {
+        "leekwriter_set_image" => {
             let stored=images::save(db_ref,args)?;
             let event=json!({"resource":"image","projectSession":session_json,"characterId":stored["characterId"]});
             Ok((stored,Some(event)))
         }
-        "yauwriter_save_outline" => {
+        "leekwriter_save_outline" => {
             let mut patch=args.clone();
             let fields=patch.as_object_mut().ok_or("INVALID_SETUP")?;
             fields.remove("projectName");
@@ -1287,31 +1330,37 @@ pub fn execute_mcp_tool_sync(
                 if fields.get(k).is_some_and(|v|v.as_i64().unwrap_or(0)<1){return Err("INVALID_LENGTH".into())}
             }
             let tx=db_ref.unchecked_transaction().map_err(|e|e.to_string())?;
+            let outline = ["synopsis", "coreOutline"].iter().filter_map(|key| patch[*key].as_str()).find(|v| !v.trim().is_empty()).unwrap_or("");
+            let slot = if wish { candidates::store(&tx,"outline","book",outline)? } else { None };
             context::record_setup_sources(&tx,&patch)?;
             update_project_core_from_json(&tx, &patch)?;
             tx.commit().map_err(|e|e.to_string())?;
             let mut config=patch;
             config.as_object_mut().unwrap().remove("synopsis");
             Ok((
-                json!({ "success": true }),
+                json!({ "success": true, "slot":slot }),
                 Some(json!({ "resource": "outline", "projectSession": session_json, "config": config })),
             ))
         }
 
-        "yauwriter_save_blueprint" => {
+        "leekwriter_save_blueprint" => {
             if !args["chapterNumber"].as_i64().is_some_and(|n| (1..=9_007_199_254_740_991).contains(&n)) {
                 return Err("INVALID_CHAPTER_NUMBER".into());
             }
-            upsert_blueprint_one(db_ref, args)?;
+            let tx=db_ref.unchecked_transaction().map_err(|e|e.to_string())?;
+            upsert_blueprint_one(&tx, args)?;
+            let scope=format!("chapter:{}",args["chapterNumber"]);
+            let slot=if wish { candidates::store(&tx,"blueprint",&scope,&candidates::plan(args))? } else {None};
+            tx.commit().map_err(|e|e.to_string())?;
             Ok((
-                json!({ "success": true }),
+                json!({ "success": true, "slot":slot }),
                 Some(json!({ "resource": "blueprints", "projectSession": session_json })),
             ))
         }
 
-        "yauwriter_read_characters" => Ok((read_character_roster_snapshot(db_ref), None)),
+        "leekwriter_read_characters" => Ok((read_character_roster_snapshot(db_ref), None)),
 
-        "yauwriter_save_character" => {
+        "leekwriter_save_character" => {
             let res = upsert_single_character_from_mcp(db_ref, args)?;
             Ok((
                 res,
@@ -1319,7 +1368,7 @@ pub fn execute_mcp_tool_sync(
             ))
         }
 
-        "yauwriter_read_chapter_codex" => {
+        "leekwriter_read_chapter_codex" => {
             let mut text = args
                 .get("text")
                 .and_then(|v| v.as_str())
@@ -1349,9 +1398,9 @@ pub fn execute_mcp_tool_sync(
             Ok((json!({ "matchedCount": matched.len(), "entries": matched }), None))
         }
 
-        "yauwriter_read_plot" => Ok((read_plot_tree_bundle(db_ref), None)),
+        "leekwriter_read_plot" => Ok((read_plot_tree_bundle(db_ref), None)),
 
-        "yauwriter_save_plot_tree" => {
+        "leekwriter_save_plot_tree" => {
             let mut snap = crate::handlers::db_cast_plot::normalize_plot(args["snapshot"].clone())?;
             let sources = read_plot_tree_bundle(db_ref);
             snap["version"] = json!(1);
@@ -1371,7 +1420,7 @@ pub fn execute_mcp_tool_sync(
             ))
         }
 
-        "yauwriter_save_thread" => {
+        "leekwriter_save_thread" => {
             let title = args.get("title").and_then(|v| v.as_str()).unwrap_or("").trim();
             if title.is_empty() {
                 return Err("THREAD_TITLE_REQUIRED".into());
@@ -1442,7 +1491,7 @@ pub fn execute_mcp_tool_sync(
             ))
         }
 
-        "yauwriter_confirm_thread_event" => {
+        "leekwriter_confirm_thread_event" => {
             let event = crate::handlers::db_cast_plot::confirm_thread_event(db_ref,args)?;
             Ok((
                 json!({ "success": true, "event":event, "threads": list_narrative_threads(db_ref) }),
@@ -1450,7 +1499,7 @@ pub fn execute_mcp_tool_sync(
             ))
         }
 
-        "yauwriter_open_view" => {
+        "leekwriter_open_view" => {
             const ALLOWED_VIEWS: &[&str] = &[
                 "setup", "architecture", "characters", "blueprint", "manuscript", "chapter",
                 "plot", "threads", "knowledge", "history", "trash",
@@ -1484,7 +1533,7 @@ pub fn execute_mcp_tool_sync(
             Ok((json!({ "success": true, "view": view }), Some(evt)))
         }
 
-        "yauwriter_add_reference" => {
+        "leekwriter_add_reference" => {
             let title=args["title"].as_str().unwrap_or_default().trim();
             let content=args["content"].as_str().unwrap_or_default();
             if title.is_empty() || content.trim().is_empty() || content.chars().count()>250000 {
@@ -1493,7 +1542,7 @@ pub fn execute_mcp_tool_sync(
             let (id,chunks)=insert_kb_doc(db_ref,title,title,"reference",content)?;
             Ok((json!({"documentId":id,"chunkCount":chunks}),Some(json!({"resource":"knowledge","projectSession":session_json}))))
         }
-        "yauwriter_read_writing_context" =>
+        "leekwriter_read_writing_context" =>
             Ok((context::read(db_ref,args).map_err(|e|e.to_string())?, None)),
 
         _ => Err(format!("Unknown MCP tool: {name}")),
