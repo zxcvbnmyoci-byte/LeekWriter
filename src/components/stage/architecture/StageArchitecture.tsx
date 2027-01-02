@@ -29,7 +29,6 @@ export default function StageArchitecture({ projectKey }: { projectKey: string }
     <div className="arch-page">
       <div className="arch-inner">
         <header className="arch-header">
-          <p className="arch-eyebrow">{text('蓝图大纲', 'Story plan')}</p>
           <h1 className="arch-title">{text('大纲构架', 'Outline structure')}</h1>
           <p className="arch-lede">{text('可以直接写正文，随时回来补大纲。你和 Agent 最多可以保留六套备选方案。', 'Start writing whenever you like. You and your Agent can keep up to six outline options here.')}</p>
         </header>

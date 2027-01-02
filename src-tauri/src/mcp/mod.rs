@@ -948,6 +948,86 @@ pub fn execute_mcp_tool_sync(
     if name == "leekwriter_open_book" {
         return Ok((sessions::open(&mut inner,writer,args),expired_before));
     }
+    if name == "leekwriter_open_view" {
+        const LIBRARY_VIEWS: &[&str] = &[
+            "library", "open-book", "new-book", "skills", "backup", "nutstore",
+            "appearance", "mcp", "about", "run", "diagnostics",
+        ];
+        const BOOK_VIEWS: &[&str] = &[
+            "setup", "architecture", "characters", "blueprint", "manuscript", "chapter",
+            "plot", "threads", "knowledge", "history", "trash", "import", "export",
+        ];
+        let view = match args
+            .get("view")
+            .and_then(|v| v.as_str())
+            .filter(|v| LIBRARY_VIEWS.contains(v) || BOOK_VIEWS.contains(v))
+        {
+            Some(v) => v,
+            None => return Ok((Err("INVALID_VIEW".into()), expired_before)),
+        };
+        let chapter_number = match args.get("chapterNumber") {
+            None | Some(Value::Null) => None,
+            Some(v) => match v
+                .as_i64()
+                .filter(|&n| (1..=9_007_199_254_740_991).contains(&n))
+            {
+                Some(n) => Some(n),
+                None => return Ok((Err("INVALID_CHAPTER_NUMBER".into()), expired_before)),
+            },
+        };
+        if view == "chapter" && chapter_number.is_none() {
+            return Ok((Err("INVALID_CHAPTER_NUMBER".into()), expired_before));
+        }
+        if args.get("sessionKey").is_some() {
+            match sessions::route(&inner, writer, args) {
+                Ok(Some(i)) => {
+                    inner.writing_locks[i].last_activity_at = now_iso();
+                }
+                Ok(None) => {}
+                Err(e) => return Ok((Err(e), expired_before)),
+            }
+        }
+        if LIBRARY_VIEWS.contains(&view) {
+            let mut evt = json!({
+                "resource": "view",
+                "view": view,
+            });
+            if let Some(ch) = chapter_number {
+                evt["chapterNumber"] = json!(ch);
+            }
+            return Ok((Ok((json!({ "success": true, "view": view }), Some(evt))), expired_before));
+        }
+        let Some(proj) = inner.open_project.as_ref() else {
+            return Ok((
+                Err("BOOK_NOT_OPEN_IN_EDITOR: Finish or pause writing and let the author open the book before navigating to a book view.".into()),
+                expired_before,
+            ));
+        };
+        if args
+            .get("projectId")
+            .and_then(Value::as_str)
+            .is_some_and(|id| id != proj.project_id)
+        {
+            return Ok((
+                Err("BOOK_NOT_OPEN_IN_EDITOR: The target book is not currently open in the editor.".into()),
+                expired_before,
+            ));
+        }
+        let open_session = json!({
+            "projectId": proj.project_id,
+            "leaseId": proj.lease_id,
+            "projectPath": proj.root_path.to_string_lossy().to_string(),
+        });
+        let mut evt = json!({
+            "resource": "view",
+            "view": view,
+            "projectSession": open_session,
+        });
+        if let Some(ch) = chapter_number {
+            evt["chapterNumber"] = json!(ch);
+        }
+        return Ok((Ok((json!({ "success": true, "view": view }), Some(evt))), expired_before));
+    }
     // A fresh worker may share no transport identity with its parent. Never
     // silently read the human editor as context for an active writing task.
     let editor_read = !is_write_tool(name) && args.get("sessionKey").is_none()
@@ -1482,40 +1562,6 @@ pub fn execute_mcp_tool_sync(
                 json!({ "success": true, "event":event, "threads": list_narrative_threads(db_ref) }),
                 Some(json!({ "resource": "plot", "projectSession": session_json })),
             ))
-        }
-
-        "leekwriter_open_view" => {
-            const ALLOWED_VIEWS: &[&str] = &[
-                "setup", "architecture", "characters", "blueprint", "manuscript", "chapter",
-                "plot", "threads", "knowledge", "history", "trash",
-                "import", "export", "library", "open-book", "new-book",
-                "skills", "backup", "nutstore", "appearance", "mcp", "about", "run", "diagnostics",
-            ];
-            let view = args
-                .get("view")
-                .and_then(|v| v.as_str())
-                .filter(|v| ALLOWED_VIEWS.contains(v))
-                .ok_or("INVALID_VIEW")?;
-            let chapter_number = match args.get("chapterNumber") {
-                None | Some(Value::Null) => None,
-                Some(v) => Some(
-                    v.as_i64()
-                        .filter(|&n| (1..=9_007_199_254_740_991).contains(&n))
-                        .ok_or("INVALID_CHAPTER_NUMBER")?,
-                ),
-            };
-            if view == "chapter" && chapter_number.is_none() {
-                return Err("INVALID_CHAPTER_NUMBER".into());
-            }
-            let mut evt = json!({
-                "resource": "view",
-                "view": view,
-                "projectSession": session_json,
-            });
-            if let Some(ch) = chapter_number {
-                evt["chapterNumber"] = json!(ch);
-            }
-            Ok((json!({ "success": true, "view": view }), Some(evt)))
         }
 
         "leekwriter_add_reference" => {

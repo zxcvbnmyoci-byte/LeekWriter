@@ -79,6 +79,7 @@ function CreativeVariantsWorkbenchInner({
   const dirtySlotsRef = useRef(dirtySlots)
   const finalDirtyRef = useRef(finalDirty)
   const seedRef = useRef(initialSeedContent)
+  const seededRef = useRef(false)
   useLayoutEffect(() => {
     contentsRef.current = contents
     finalDraftRef.current = finalDraft
@@ -107,7 +108,10 @@ function CreativeVariantsWorkbenchInner({
       const next = readSlotContents(group)
       const allEmpty = CREATIVE_VARIANT_SLOTS.every(slot => !next[slot].trim())
       const seed = seedRef.current.trim()
-      if (allEmpty && seed) {
+      if (!allEmpty) {
+        seededRef.current = true
+      } else if (seed) {
+        seededRef.current = true
         next[1] = seedRef.current
         try {
           await saveCreativeVariant(session, { kind, scopeKey, slot: 1, title: `${zhKind}1`, content: seedRef.current })
@@ -135,6 +139,32 @@ function CreativeVariantsWorkbenchInner({
       pending.current?.flush()
     }
   }, [kind, scopeKey, projectKey, getSession, zhKind])
+
+  // 若父组件的异步种子（如大纲 synopsis）晚于槽位加载到达，且当前 6 槽全空未编辑，则补填槽位 1
+  useEffect(() => {
+    if (loading || seededRef.current) return
+    const seed = initialSeedContent.trim()
+    if (!seed) return
+    if (dirtySlotsRef.current.size > 0 || finalDirtyRef.current) return
+    const allEmpty = CREATIVE_VARIANT_SLOTS.every(slot => !contentsRef.current[slot].trim())
+    if (!allEmpty) {
+      seededRef.current = true
+      return
+    }
+    const session = getSession()
+    if (!session) return
+    seededRef.current = true
+    let active = true
+    void saveCreativeVariant(session, { kind, scopeKey, slot: 1, title: `${zhKind}1`, content: initialSeedContent })
+      .catch(() => {})
+      .finally(() => {
+        if (!active || !isProjectSessionCurrent(session)) return
+        if (dirtySlotsRef.current.size > 0 || !CREATIVE_VARIANT_SLOTS.every(slot => !contentsRef.current[slot].trim())) return
+        setContents(prev => ({ ...prev, 1: initialSeedContent }))
+        setActiveSlot(1)
+      })
+    return () => { active = false }
+  }, [loading, initialSeedContent, getSession, kind, scopeKey, zhKind])
 
   // 外部 Agent 通过 MCP 写入大纲/细纲 1-6 时自动刷新未编辑中的槽位
   useEffect(() => {

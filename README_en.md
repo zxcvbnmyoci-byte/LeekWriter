@@ -40,10 +40,9 @@ For the same budget, an Agent subscription typically delivers **10x+ more usable
 
 ## Downloads & signing disclosure
 
-The 1.12.2 Mac image is `LeekWriter-mac-arm64-1.12.2.dmg`. Back up books before upgrading. Version 1.9.2 cannot open books upgraded to six slots. Check Releases for available builds.
-
-- **macOS (Apple Silicon)**: When published, download `LeekWriter-mac-arm64-1.12.2.dmg` from [Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) (pure Rust + Tauri 2 build, ad-hoc signed, with no Developer ID signature and not notarized).
-- **Windows x64**: When published, download the installer `LeekWriter_1.12.2_x64-setup.exe` or portable build `LeekWriter_1.12.2_x64-portable.exe` from [Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) (not code-signed; choose "Run anyway" if Windows SmartScreen prompts).
+- **macOS (Apple Silicon)**: Download `LeekWriter-mac-arm64-1.12.4.dmg` from [Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) (pure Rust + Tauri 2 build, ad-hoc signed, with no Developer ID signature and not notarized).
+- **Windows x64**: Download the installer `LeekWriter_1.12.4_x64-setup.exe` or portable build `LeekWriter_1.12.4_x64-portable.exe` from [Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) (not code-signed; choose "Run anyway" if Windows SmartScreen prompts).
+- **Upgrade note**: Back up your books before upgrading; books upgraded to the six-slot draft format cannot be opened in 1.9.x or earlier.
 
 ## Connect an Agent (MCP)
 

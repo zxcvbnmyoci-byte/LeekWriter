@@ -51,7 +51,7 @@ export interface GlobalReplaceRequest extends GlobalSearchQuery {
   replacement: string
 }
 
-export type GlobalReplaceTouchedResource = 'drafts' | 'blueprints' | 'setup' | 'characterCards'
+export type GlobalReplaceTouchedResource = 'drafts' | 'blueprints' | 'setup' | 'characterCards' | 'plot'
 
 export interface GlobalReplaceResponse {
   success: boolean

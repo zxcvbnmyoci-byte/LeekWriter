@@ -1442,3 +1442,389 @@ fn v192_audit_fixes_work() {
     assert_eq!(proj["hasIntroduction"], false);
     assert!(proj["introduction"].is_null());
 }
+
+#[test]
+fn v1123_review_fixes_work() {
+    let w = Workspace::new();
+    let s = w.create();
+    let root = PathBuf::from(s["projectPath"].as_str().unwrap());
+    let project_id = s["projectId"].as_str().unwrap().to_string();
+
+    // 1. Acquire a wish-mode writing lock and close the editor book (simulating handoff).
+    let db = open_existing_project_db(&root).unwrap();
+    let session_key = "sk-v1123-test".to_string();
+    let lock_id = "lock-v1123-test".to_string();
+    {
+        let mut inner = w.state.inner.lock().unwrap();
+        inner.open_project = None;
+        inner.writing_locks.push(crate::state::WritingLockState {
+            session_key: session_key.clone(),
+            metadata_revision: 0,
+            idle_minutes: 60,
+            id: lock_id.clone(),
+            writer: "writer".into(),
+            project_id: project_id.clone(),
+            lease_id: s["leaseId"].as_str().unwrap().into(),
+            root_path: root.clone(),
+            path: root.to_string_lossy().to_string(),
+            book: "灯塔".into(),
+            started_at: crate::state::now_iso(),
+            last_activity_at: crate::state::now_iso(),
+            finalization_access: crate::state::FinalizationAccess::New,
+            acknowledged: true,
+            ack_tx: None,
+            db,
+        });
+    }
+    let exec = |agent: &str, name: &str, mut args: Value| {
+        if let Some(m) = args.as_object_mut() {
+            m.entry("projectId").or_insert(json!(project_id));
+            m.entry("sessionKey").or_insert(json!(session_key));
+        }
+        crate::mcp::execute_mcp_tool_sync(&w.state, agent, name, &args).and_then(|(r, _)| r)
+    };
+
+    // 2. leekwriter_open_view: library views work with open_project == None & omit projectSession,
+    // while book views fail explicitly with BOOK_NOT_OPEN_IN_EDITOR instead of silently returning ok.
+    let (lib_view, lib_evt) = crate::mcp::execute_mcp_tool_sync(
+        &w.state,
+        "reader",
+        "leekwriter_open_view",
+        &json!({ "view": "library" }),
+    )
+    .and_then(|(r, _)| r)
+    .unwrap();
+    assert_eq!(lib_view["view"], "library");
+    let lib_evt = lib_evt.unwrap();
+    assert_eq!(lib_evt["view"], "library");
+    assert!(lib_evt.get("projectSession").is_none());
+
+    let book_view_err = exec(
+        "writer",
+        "leekwriter_open_view",
+        json!({ "view": "chapter", "chapterNumber": 1 }),
+    )
+    .unwrap_err();
+    assert!(book_view_err.contains("BOOK_NOT_OPEN_IN_EDITOR"));
+
+    // 3. Wish-mode manuscript marker follows reopen_chapter and clears when finalizing from a candidate slot.
+    let (saved, _) = exec(
+        "writer",
+        "leekwriter_save_draft",
+        json!({ "chapterNumber": 1, "content": "第一章许愿正文。" }),
+    )
+    .unwrap();
+    let draft_id = saved["draftId"].as_i64().unwrap();
+    let draft_rev = saved["draftRevision"].as_str().unwrap().to_string();
+
+    exec(
+        "writer",
+        "leekwriter_finalize",
+        json!({
+            "lockId": lock_id,
+            "kind": "draft",
+            "scopeKey": "chapter:1",
+            "expectedRevision": draft_rev
+        }),
+    )
+    .unwrap();
+
+    // Release lock, reopen chapter via db_cast_plot::reopen_chapter, verify mainDraftId follows new_id.
+    w.state.inner.lock().unwrap().writing_locks.clear();
+    let reopened = {
+        let conn = open_existing_project_db(&root).unwrap();
+        let res = crate::handlers::db_cast_plot::reopen_chapter(&conn, &json!({ "chapterNumber": 1 })).unwrap();
+        let new_id = res["draftId"].as_i64().unwrap();
+        assert_ne!(new_id, draft_id);
+        let group = db_core::get_creative_variant_group(&conn, "draft", "chapter:1");
+        assert_eq!(group["mainDraftId"], new_id);
+        new_id
+    };
+    assert!(reopened > 0);
+}
+
+#[test]
+fn v1124_review_fixes_work() {
+    let w = Workspace::new();
+    let s = w.create();
+    let root = PathBuf::from(s["projectPath"].as_str().unwrap());
+    let conn = open_existing_project_db(&root).unwrap();
+
+    // 1. Finalizing outline/book syncs project_core.synopsis and feeds overview + legacy fallback.
+    db_core::finalize_variant(
+        &conn,
+        &json!({
+            "kind": "outline",
+            "scopeKey": "book",
+            "sourceSlot": 1,
+            "title": "大纲定稿",
+            "content": "林尘在旧港灯塔醒来，卷入潮汐阴谋。"
+        }),
+    )
+    .unwrap();
+    let core = db_core::read_project_core_value(&conn).unwrap();
+    assert_eq!(core["synopsis"], "林尘在旧港灯塔醒来，卷入潮汐阴谋。");
+
+    // Legacy fallback when project_core.synopsis was empty prior to v1.12.4
+    conn.execute("UPDATE project_core SET synopsis = '' WHERE id = 'main'", [])
+        .unwrap();
+    let fallback_core = db_core::read_project_core_value(&conn).unwrap();
+    assert_eq!(fallback_core["synopsis"], "林尘在旧港灯塔醒来，卷入潮汐阴谋。");
+    let overview = w.call("project:overview-current", &[s.clone()]);
+    let arch_stage = overview["stages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|st| st["id"] == "architecture")
+        .unwrap();
+    assert_eq!(arch_stage["count"], 1);
+    assert_eq!(arch_stage["status"], "in-progress");
+    conn.execute(
+        "UPDATE project_core SET synopsis = '林尘在旧港灯塔醒来，卷入潮汐阴谋。' WHERE id = 'main'",
+        [],
+    )
+    .unwrap();
+
+    // 2. Global search & replace covers creative_variant_finalizations, threads, aliases, relations,
+    //    guards empty character name, and classifies blueprint variants properly.
+    db_core::upsert_blueprint_one(
+        &conn,
+        &json!({ "chapterNumber": 1, "title": "林尘初入灯塔", "notes": "林尘推开铁门" }),
+    )
+    .unwrap();
+    db_core::save_creative_variant_slot(&conn, "blueprint", "chapter:1", 1, "细纲1", "林尘发现暗格")
+        .unwrap();
+    db_core::finalize_variant(
+        &conn,
+        &json!({
+            "kind": "blueprint",
+            "scopeKey": "chapter:1",
+            "sourceSlot": 1,
+            "title": "细纲定稿",
+            "content": "林尘发现暗格"
+        }),
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO narrative_thread_plans (title, type, target_start_chapter, target_end_chapter, author_intent)
+         VALUES ('林尘身世', 'secret', 1, 10, '林尘并非凡人')",
+        [],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO characters (character_id, name, role, notes) VALUES ('c1', '林尘', 'protagonist', '主角林尘')",
+        [],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO characters (character_id, name, role, notes) VALUES ('c2', '周明', 'supporting', '同伴')",
+        [],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO character_aliases (character_id, name, source_key, valid_from) VALUES ('c1', '林尘小名', 'manual', 1)",
+        [],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO character_relationships (relationship_id, source_character_id, target_character_id, relation, source_display_snapshot, target_display_snapshot)
+         VALUES ('r1', 'c1', 'c2', '林尘的师弟', '林尘', '周明')",
+        [],
+    )
+    .unwrap();
+    let fin_draft_id = db_core::create_draft_record(&conn, 1, "write", "林尘站在甲板上。").unwrap();
+    crate::handlers::db_cast_plot::commit_finalization_in_transaction(
+        &conn,
+        &json!({ "draftId": fin_draft_id }),
+    )
+    .unwrap();
+    db_core::finalize_variant(
+        &conn,
+        &json!({
+            "kind": "draft",
+            "scopeKey": "chapter:1",
+            "sourceSlot": 1,
+            "title": "正文定稿",
+            "content": "林尘站在甲板上。"
+        }),
+    )
+    .unwrap();
+
+    let all_scope = json!({
+        "prose": true,
+        "includeFinalized": true,
+        "outlineAndBlueprints": true,
+        "draftVariants": true,
+        "characters": true
+    });
+    let search_res = crate::handlers::global_search::run_global_search(
+        &conn,
+        &json!({ "query": "林尘", "isRegex": false, "caseSensitive": false, "scope": all_scope }),
+    )
+    .unwrap();
+    let items = search_res["results"].as_array().unwrap();
+    assert!(items.iter().any(|r| r["id"] == "outline:synopsis"));
+    assert!(items.iter().any(|r| r["id"] == "variant-final:blueprint:chapter:1" && r["kind"] == "blueprint" && r["chapterNumber"] == 1));
+    assert!(items.iter().any(|r| r["id"] == "variant:blueprint:chapter:1:1" && r["kind"] == "blueprint" && r["chapterNumber"] == 1));
+    assert!(items.iter().any(|r| r["id"].as_str().unwrap_or("").starts_with("thread:")));
+    assert!(items.iter().any(|r| r["id"].as_str().unwrap_or("").starts_with("character-alias:c1:")));
+    assert!(items.iter().any(|r| r["id"] == "character-rel:r1"));
+
+    // Full-book rename updates all finalizations, threads, aliases, relations, and emits all touchedResources
+    let replace_res = crate::handlers::global_search::run_global_replace(
+        &conn,
+        &json!({
+            "query": "林尘",
+            "replacement": "顾沉",
+            "isRegex": false,
+            "caseSensitive": false,
+            "scope": all_scope
+        }),
+    )
+    .unwrap();
+    assert_eq!(replace_res["success"], true);
+    let touched: Vec<&str> = replace_res["touchedResources"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|v| v.as_str())
+        .collect();
+    for expected in ["blueprints", "characterCards", "drafts", "plot", "setup"] {
+        assert!(touched.contains(&expected), "missing touchedResource {expected} in {touched:?}");
+    }
+    let fin_outline: String = conn
+        .query_row(
+            "SELECT content FROM creative_variant_finalizations WHERE kind = 'outline' AND scope_key = 'book'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert!(fin_outline.contains("顾沉") && !fin_outline.contains("林尘"));
+    let fin_bp: String = conn
+        .query_row(
+            "SELECT content FROM creative_variant_finalizations WHERE kind = 'blueprint' AND scope_key = 'chapter:1'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(fin_bp, "顾沉发现暗格");
+    let fin_draft_snap: String = conn
+        .query_row(
+            "SELECT content FROM creative_variant_finalizations WHERE kind = 'draft' AND scope_key = 'chapter:1'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(fin_draft_snap, "顾沉站在甲板上。");
+    let renamed_alias: String = conn
+        .query_row("SELECT name FROM character_aliases WHERE character_id = 'c1'", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(renamed_alias, "顾沉小名");
+    let renamed_rel: String = conn
+        .query_row("SELECT relation FROM character_relationships WHERE relationship_id = 'r1'", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(renamed_rel, "顾沉的师弟");
+    let renamed_thread: String = conn
+        .query_row("SELECT title FROM narrative_thread_plans LIMIT 1", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(renamed_thread, "顾沉身世");
+
+    // Guard against wiping character name to empty string
+    crate::handlers::global_search::run_global_replace(
+        &conn,
+        &json!({
+            "query": "顾沉",
+            "replacement": "",
+            "isRegex": false,
+            "caseSensitive": false,
+            "scope": { "prose": false, "includeFinalized": false, "outlineAndBlueprints": false, "draftVariants": false, "characters": true }
+        }),
+    )
+    .unwrap();
+    let guarded_name: String = conn
+        .query_row("SELECT name FROM characters WHERE character_id = 'c1'", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(guarded_name, "顾沉");
+
+    // 3. db:blueprint-delete & db:blueprint-clear-all clean blueprint creative_variants & finalizations,
+    //    while preserving book outline finalization.
+    db_core::save_creative_variant_slot(&conn, "blueprint", "chapter:2", 1, "细纲1", "第二章细纲")
+        .unwrap();
+    db_core::finalize_variant(
+        &conn,
+        &json!({ "kind": "blueprint", "scopeKey": "chapter:2", "sourceSlot": 1, "title": "定稿", "content": "第二章细纲" }),
+    )
+    .unwrap();
+    drop(conn);
+
+    db_core::handle(&w.state, "db:blueprint-delete", &[json!(1), s.clone()]).unwrap();
+    {
+        let c = open_existing_project_db(&root).unwrap();
+        let ch1_vars: i64 = c
+            .query_row(
+                "SELECT COUNT(*) FROM creative_variants WHERE kind = 'blueprint' AND scope_key = 'chapter:1'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        let ch1_fin: i64 = c
+            .query_row(
+                "SELECT COUNT(*) FROM creative_variant_finalizations WHERE kind = 'blueprint' AND scope_key = 'chapter:1'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(ch1_vars, 0);
+        assert_eq!(ch1_fin, 0);
+    }
+
+    db_core::handle(&w.state, "db:blueprint-clear-all", &[s.clone()]).unwrap();
+    {
+        let c = open_existing_project_db(&root).unwrap();
+        let bp_vars: i64 = c
+            .query_row("SELECT COUNT(*) FROM creative_variants WHERE kind = 'blueprint'", [], |r| r.get(0))
+            .unwrap();
+        let bp_fins: i64 = c
+            .query_row("SELECT COUNT(*) FROM creative_variant_finalizations WHERE kind = 'blueprint'", [], |r| r.get(0))
+            .unwrap();
+        let outline_fins: i64 = c
+            .query_row("SELECT COUNT(*) FROM creative_variant_finalizations WHERE kind = 'outline'", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(bp_vars, 0);
+        assert_eq!(bp_fins, 0);
+        assert_eq!(outline_fins, 1);
+
+        // 4. delete_finalized_chapter & db:draft-delete clean manuscript:chapter:{N} pointer in book_extras
+        c.execute(
+            "INSERT OR REPLACE INTO book_extras (key, data) VALUES ('manuscript:chapter:1', ?1)",
+            [fin_draft_id.to_string()],
+        )
+        .unwrap();
+        let del_fin = crate::handlers::db_cast_plot::delete_finalized_chapter(
+            &c,
+            &json!({ "draftId": fin_draft_id }),
+        )
+        .unwrap();
+        assert_eq!(del_fin["success"], true);
+        let ptr_after_fin_del: i64 = c
+            .query_row("SELECT COUNT(*) FROM book_extras WHERE key = 'manuscript:chapter:1'", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(ptr_after_fin_del, 0);
+
+        let working_id = db_core::create_draft_record(&c, 2, "write", "第二章草稿").unwrap();
+        c.execute(
+            "INSERT OR REPLACE INTO book_extras (key, data) VALUES ('manuscript:chapter:2', ?1)",
+            [working_id.to_string()],
+        )
+        .unwrap();
+        drop(c);
+
+        let del_draft = db_core::handle(&w.state, "db:draft-delete", &[json!(working_id), s.clone()]).unwrap();
+        assert_eq!(del_draft["success"], true);
+        let c2 = open_existing_project_db(&root).unwrap();
+        let ptr_after_draft_del: i64 = c2
+            .query_row("SELECT COUNT(*) FROM book_extras WHERE key = 'manuscript:chapter:2'", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(ptr_after_draft_del, 0);
+    }
+}

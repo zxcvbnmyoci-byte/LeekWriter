@@ -13,7 +13,7 @@ export function resolveBuildTargets(root, version) {
   const resolvedRoot = path.resolve(root)
   const targets = [
     path.join(resolvedRoot, 'dist'),
-    path.join(resolvedRoot, 'dist-electron'),
+    path.join(resolvedRoot, 'dist-tauri'),
     path.join(resolvedRoot, 'release', version),
   ]
 

@@ -99,7 +99,11 @@ export default function GlobalSearchReplaceDialog() {
       navigate({ kind: 'chapter', chapterNumber: target.chapterNumber })
       return
     }
-    if (target.kind === 'blueprint') {
+    if (
+      target.kind === 'blueprint'
+      || target.id.startsWith('variant:blueprint')
+      || target.id.startsWith('variant-final:blueprint')
+    ) {
       if (target.chapterNumber !== undefined) {
         leaveSettingsThen(() => openBuiltinEditor('chapter-card-editor', text('章节细纲', 'Chapter blueprint'), 'chapter-card', undefined, target.chapterNumber))
       } else {
@@ -117,7 +121,16 @@ export default function GlobalSearchReplaceDialog() {
       leaveSettingsThen(() => openBuiltinEditor('character-editor', text('人物关系', 'Characters'), 'character'))
       return
     }
-    if (target.id === 'core:synopsis' || target.id.startsWith('variant:outline') || target.id.startsWith('variant-final:outline')) {
+    if (target.id.startsWith('thread:')) {
+      leaveSettingsThen(() => openBuiltinEditor('narrative-threads-page', text('伏笔安排', 'Foreshadowing'), 'narrative-thread', 'plans'))
+      return
+    }
+    if (
+      target.id === 'outline:synopsis'
+      || target.id === 'core:synopsis'
+      || target.id.startsWith('variant:outline')
+      || target.id.startsWith('variant-final:outline')
+    ) {
       navigate({ kind: 'stage', stage: 'architecture' })
       return
     }
@@ -180,10 +193,13 @@ export default function GlobalSearchReplaceDialog() {
               ...state.currentProject,
               novelConfig: {
                 ...state.currentProject.novelConfig,
+                premise: core.premise,
+                worldbuilding: core.worldbuilding,
                 coreOutline: core.coreOutline,
                 worldSetting: core.worldSetting,
                 goldenFinger: core.goldenFinger,
                 protagonistProfile: core.protagonistProfile,
+                globalGuidance: core.globalGuidance,
               },
             },
           } : state)

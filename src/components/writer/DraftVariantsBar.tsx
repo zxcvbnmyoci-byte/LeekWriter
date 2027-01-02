@@ -75,18 +75,24 @@ function DraftVariantsBarInner({
   const drawerBeforeCompareRef = useRef<boolean | null>(null)
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const compareSaveTimerRef = useRef<Record<number, ReturnType<typeof setTimeout> | undefined>>({})
+  const compareFinalTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const compareFinalDirtyRef = useRef(false)
+  const onApplySlotContentRef = useRef(onApplySlotContent)
+  const editableRef = useRef(editable)
   const activeTabRef = useRef(activeTab)
   const slotsRef = useRef(slots)
   const finalBufferRef = useRef(finalBuffer)
   const initialBodyRef = useRef(currentContent)
   const compareOpenRef = useRef(compareOpen)
   useLayoutEffect(() => {
+    onApplySlotContentRef.current = onApplySlotContent
+    editableRef.current = editable
     activeTabRef.current = activeTab
     slotsRef.current = slots
     finalBufferRef.current = finalBuffer
     initialBodyRef.current = currentContent
     compareOpenRef.current = compareOpen
-  }, [activeTab, slots, finalBuffer, currentContent, compareOpen])
+  }, [onApplySlotContent, editable, activeTab, slots, finalBuffer, currentContent, compareOpen])
 
   const getSession = useCallback(() => {
     const session = captureProjectSession(useProjectStore.getState().currentProject)
@@ -97,13 +103,38 @@ function DraftVariantsBarInner({
     onActiveTabChange?.(activeTab)
   }, [activeTab, onActiveTabChange])
 
-  // 组件卸载时重置父级对比态
+  // 组件卸载时重置父级对比态，并立即刷写尚未落库的对比编辑内容（含正文栏与 1–6 槽位）
   useEffect(() => () => {
     onCompareChange?.(false)
-    for (const timer of Object.values(compareSaveTimerRef.current)) {
-      if (timer) clearTimeout(timer)
+    const session = getSession()
+    for (const [slotKey, timer] of Object.entries(compareSaveTimerRef.current)) {
+      if (timer) {
+        clearTimeout(timer)
+        compareSaveTimerRef.current[Number(slotKey)] = undefined
+        if (session && editableRef.current) {
+          const slot = Number(slotKey) as CreativeVariantSlot
+          void saveCreativeVariant(session, {
+            kind: 'draft',
+            scopeKey,
+            slot,
+            title: `草稿${slot}`,
+            content: slotsRef.current[slot],
+          }).then(() => notifyVariantStatsChanged()).catch(() => {})
+        }
+      }
     }
-  }, [onCompareChange])
+    if (compareFinalTimerRef.current) {
+      clearTimeout(compareFinalTimerRef.current)
+      compareFinalTimerRef.current = null
+    }
+    if (compareFinalDirtyRef.current && editableRef.current && activeTabRef.current === 'final' && session) {
+      compareFinalDirtyRef.current = false
+      const latestFinal = finalBufferRef.current
+      if (latestFinal !== currentBodyRef.current) {
+        void onApplySlotContentRef.current(latestFinal).catch(() => {})
+      }
+    }
+  }, [onCompareChange, getSession, scopeKey, currentBodyRef])
 
   // 加载本章草稿 1-6 与正文定稿
   useEffect(() => {
@@ -303,6 +334,10 @@ function DraftVariantsBarInner({
         compareSaveTimerRef.current[Number(slotKey)] = undefined
       }
     }
+    if (compareFinalTimerRef.current) {
+      clearTimeout(compareFinalTimerRef.current)
+      compareFinalTimerRef.current = null
+    }
     const session = getSession()
     if (session && editable) {
       for (const side of [leftSource, rightSource]) {
@@ -318,10 +353,15 @@ function DraftVariantsBarInner({
       }
       notifyVariantStatsChanged()
     }
-    const curTab = activeTabRef.current
+    const editedFinal = compareFinalDirtyRef.current
+    compareFinalDirtyRef.current = false
+    const curTab = editedFinal && editable ? 'final' : activeTabRef.current
     const syncedBody = curTab === 'final' ? finalBufferRef.current : slotsRef.current[curTab]
     if (editable && syncedBody !== currentBodyRef.current) {
       await onApplySlotContent(syncedBody)
+      if (editedFinal && activeTabRef.current !== 'final') {
+        setActiveTab('final')
+      }
     }
     setCompareOpen(false)
     onCompareChange?.(false)
@@ -408,6 +448,18 @@ function DraftVariantsBarInner({
     if (!editable) return
     if (sideTab === 'final') {
       setFinalBuffer(value)
+      finalBufferRef.current = value
+      compareFinalDirtyRef.current = true
+      if (compareFinalTimerRef.current) clearTimeout(compareFinalTimerRef.current)
+      compareFinalTimerRef.current = setTimeout(() => {
+        compareFinalTimerRef.current = null
+        if (!editableRef.current || !compareOpenRef.current || activeTabRef.current !== 'final' || !getSession()) return
+        compareFinalDirtyRef.current = false
+        const latestFinal = finalBufferRef.current
+        if (latestFinal !== currentBodyRef.current) {
+          void onApplySlotContentRef.current(latestFinal).catch(() => {})
+        }
+      }, 300)
       return
     }
     setSlots(prev => ({ ...prev, [sideTab]: value }))

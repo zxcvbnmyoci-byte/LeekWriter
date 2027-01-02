@@ -116,3 +116,42 @@ it('重开正文时识别草稿五，直接定稿草稿六，不能误写第一�
   expect(onQuickFinalize).toHaveBeenCalledWith('第六版')
   expect(invoke.mock.calls.filter(([key]) => key === 'db:creative-variant-save').map(([, params]) => params.slot)).toEqual([5, 6])
 })
+
+it('双栏对比编辑许愿正文后直接卸载，仍会将正文修改同步回编辑器而不丢稿', async () => {
+  const body = { current: '初始正文' }
+  const onApplySlotContent = vi.fn(async (value: string) => { body.current = value })
+  invoke.mockResolvedValueOnce({ mainDraftId: 9, slots: { 1: { content: '备选一' } }, finalization: null })
+  await act(async () => root.render(
+    <DraftVariantsBar draftId={9} chapterNumber={1} projectKey={session.projectPath} editable currentContent={body.current}
+      currentBodyRef={body} onApplySlotContent={onApplySlotContent} />,
+  ))
+  await act(async () => host.querySelectorAll<HTMLButtonElement>('.wa-draft-slot-btn')[1].click())
+  const leftTextarea = host.querySelectorAll<HTMLTextAreaElement>('.wa-compare-textarea')[0]
+  expect(leftTextarea.value).toBe('初始正文')
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(leftTextarea, '对比模式里改过的正文')
+    leftTextarea.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await act(async () => root.unmount())
+  expect(onApplySlotContent).toHaveBeenCalledWith('对比模式里改过的正文')
+  expect(body.current).toBe('对比模式里改过的正文')
+})
+
+it('大纲种子晚于槽位查询返回时，仍会自动填充空槽位 1，且辅助按钮名称随页面类型变化', async () => {
+  await act(async () => root.render(<>
+    <CreativeVariantsWorkbench kind="outline" scopeKey="book" projectKey={session.projectPath} initialSeedContent="" />
+    <QuickFinalizeCard />
+  </>))
+  await expect.element(page.getByRole('textbox')).toBeEnabled()
+  expect((host.querySelector('textarea') as HTMLTextAreaElement).value).toBe('')
+  expect(host.querySelectorAll<HTMLButtonElement>('.wa-quick-finals button')[0].textContent).toBe('定稿大纲 1')
+
+  await act(async () => root.render(<>
+    <CreativeVariantsWorkbench kind="outline" scopeKey="book" projectKey={session.projectPath} initialSeedContent="异步载入的核心大纲" />
+    <QuickFinalizeCard />
+  </>))
+  expect((host.querySelector('textarea') as HTMLTextAreaElement).value).toBe('异步载入的核心大纲')
+  expect(invoke).toHaveBeenCalledWith('db:creative-variant-save',
+    expect.objectContaining({ kind: 'outline', scopeKey: 'book', slot: 1, content: '异步载入的核心大纲' }),
+    session.projectPath, session)
+})

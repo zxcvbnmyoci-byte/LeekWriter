@@ -9,7 +9,7 @@ describe('release cleanup paths', () => {
 
     expect(targets).toEqual([
       path.join(root, 'dist'),
-      path.join(root, 'dist-electron'),
+      path.join(root, 'dist-tauri'),
       path.join(root, 'release', '0.2.0'),
     ])
     for (const target of targets) {

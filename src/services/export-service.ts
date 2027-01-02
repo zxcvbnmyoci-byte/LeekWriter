@@ -285,6 +285,16 @@ export async function exportNovel(
 
     let outputPath = ''
     const projectFileStem = exportFileStem(project.name)
+    const loadOutline = async (): Promise<string | null> => {
+      if (!options.includeOutline) return ''
+      const core = await ipc.invokeWithProjectSession(
+        projectSession,
+        'db:project-core-get',
+        projectSession.projectPath,
+      )
+      if (!isProjectSessionCurrent(projectSession)) return null
+      return core?.synopsis?.trim() ?? ''
+    }
 
     switch (options.format) {
       case 'merged-md': {
@@ -293,16 +303,10 @@ export async function exportNovel(
         content += `> ${project.novelConfig.genre} · ${project.novelConfig.targetAudience}\n\n---\n\n`
 
         // 可选：包含大纲
-        if (options.includeOutline) {
-          const core = await ipc.invokeWithProjectSession(
-            projectSession,
-            'db:project-core-get',
-            projectSession.projectPath,
-          )
-          if (!isProjectSessionCurrent(projectSession)) return staleExportResult(uiLocale)
-          if (core?.synopsis) {
-            content += core.synopsis + '\n\n---\n\n'
-          }
+        const outline = await loadOutline()
+        if (outline === null) return staleExportResult(uiLocale)
+        if (outline) {
+          content += outline + '\n\n---\n\n'
         }
 
         // 章节内容
@@ -337,6 +341,8 @@ export async function exportNovel(
       case 'split-md': {
         // 每章一个 Markdown
         const splitDir = `${projectFileStem}-${randomUUID()}`
+        const outline = await loadOutline()
+        if (outline === null) return staleExportResult(uiLocale)
         const authorityCurrent = await ipc.invokeWithProjectSession(
           projectSession,
           'db:draft-export-authority-current',
@@ -353,9 +359,11 @@ export async function exportNovel(
           text('创建导出目录失败', 'Failed to create the export directory.'),
         )
 
-        const files = introduction
-          ? [{ name: 'introduction.md', markdownContent: introduction }, ...chapterContents]
-          : chapterContents
+        const files = [
+          ...(outline ? [{ name: '00-outline.md', markdownContent: outline }] : []),
+          ...(introduction ? [{ name: 'introduction.md', markdownContent: introduction }] : []),
+          ...chapterContents,
+        ]
         for (const ch of files) {
           const stillCurrent = await ipc.invokeWithProjectSession(
             projectSession,
@@ -386,18 +394,16 @@ export async function exportNovel(
       }
 
       case 'txt': {
-        // 纯文本（去除 Markdown 格式）
+        // 纯文本（仅移除章节首行 Markdown 标题前缀，保留正文原始符号与分隔线）
         let content = `${project.name}\n${'='.repeat(project.name.length * 2)}\n\n`
 
+        const outline = await loadOutline()
+        if (outline === null) return staleExportResult(uiLocale)
+        if (outline) content += outline + '\n\n'
         if (introduction) content += introduction + '\n\n'
         for (const ch of chapterContents) {
-          // 简单去除 Markdown 标记
           const plainText = ch.markdownContent
-            .replace(/^#{1,6}\s+/gm, '')  // 去掉标题标记
-            .replace(/\*\*(.*?)\*\*/g, '$1')  // 去掉加粗
-            .replace(/\*(.*?)\*/g, '$1')  // 去掉斜体
-            .replace(/`(.*?)`/g, '$1')  // 去掉代码标记
-            .replace(/---+/g, '\n')  // 分隔线
+            .replace(/^#\s+/u, '')
             .trim()
 
           content += `${plainText}\n\n`

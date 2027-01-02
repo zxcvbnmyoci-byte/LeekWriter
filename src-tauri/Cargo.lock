@@ -1871,7 +1871,7 @@ dependencies = [
 
 [[package]]
 name = "leekwriter"
-version = "1.12.2"
+version = "1.12.4"
 dependencies = [
  "axum",
  "base64 0.22.1",

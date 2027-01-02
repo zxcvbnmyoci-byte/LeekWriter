@@ -22,10 +22,9 @@
 
 ## ダウンロード
 
-1.12.2 の Mac 用イメージは `LeekWriter-mac-arm64-1.12.2.dmg` です。更新前に作品をバックアップしてください。1.9.2 では新形式の作品を開けません。
-
-- **macOS (Apple Silicon)**：[Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) で公開後、`LeekWriter-mac-arm64-1.12.2.dmg` をダウンロードできます（ad-hoc 署名版）。
-- **Windows x64**：[Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) で公開後、インストーラー版 `LeekWriter_1.12.2_x64-setup.exe` またはポータブル版 `LeekWriter_1.12.2_x64-portable.exe` をダウンロードできます。
+- **macOS (Apple Silicon)**：[Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) から `LeekWriter-mac-arm64-1.12.4.dmg` をダウンロードできます（ad-hoc 署名版）。
+- **Windows x64**：[Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) からインストーラー版 `LeekWriter_1.12.4_x64-setup.exe` またはポータブル版 `LeekWriter_1.12.4_x64-portable.exe` をダウンロードできます。
+- **更新時の注意**：更新前に作品をバックアップしてください。6 スロット形式へ移行した作品は 1.9.x 以前では開けません。
 
 ## Agent の接続
 

@@ -1210,6 +1210,10 @@ pub fn reopen_chapter(conn: &Connection, req: &Value) -> Result<Value, String> {
         &format!("UPDATE {tbl} SET source_dependencies = ?1 WHERE id = ?2"),
         params![dep.to_string(), new_id],
     );
+    let _ = conn.execute(
+        "UPDATE book_extras SET data = ?1 WHERE key = ?2 AND data = ?3",
+        params![new_id.to_string(), format!("manuscript:chapter:{ch_num}"), fin_draft_id.to_string()],
+    );
 
     Ok(json!({
         "success": true,
@@ -1254,6 +1258,10 @@ pub fn delete_finalized_chapter(conn: &Connection, req: &Value) -> Result<Value,
         params![op_id, now, draft_id],
     )
     .map_err(|e| e.to_string())?;
+    let _ = tx.execute(
+        "DELETE FROM book_extras WHERE key = ?1 AND data = ?2",
+        params![format!("manuscript:chapter:{ch_num}"), draft_id.to_string()],
+    );
     let _ = tx.execute(
         "INSERT OR REPLACE INTO chapter_deletion_operations
          (operation_id, draft_id, chapter_number, chapter_title, finalization_id, target_file_name, knowledge_document_id,

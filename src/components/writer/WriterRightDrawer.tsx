@@ -25,7 +25,7 @@ import {
 import { loadBookVariantWordStats, VARIANT_STATS_EVENT } from '../../services/creative-variants'
 import { formatChapterProse, scanProseWithRules } from '../../services/writer-tools'
 import { buildCodexEntries, collectMentionedCodex, formatCodexSummaryMarkdown } from '../../shared/codex'
-import { CREATIVE_VARIANT_SLOTS, type BookVariantWordStats } from '../../shared/creative-variants'
+import { CREATIVE_VARIANT_SLOTS, variantKindLabel, type BookVariantWordStats } from '../../shared/creative-variants'
 import { globalEventBus } from '../../shared/event-bus'
 import { pluralEn } from '../../shared/plural-en'
 import { useCharacterStore } from '../../stores/character-store'
@@ -402,6 +402,7 @@ export function QuickFinalizeCard() {
     : target?.kind === 'blueprint'
       ? (chapter ? text(`第 ${chapter} 章细纲`, `Ch. ${chapter} plan`) : text('全书细纲', 'Book plan'))
       : chapter ? text(`第 ${chapter} 章正文`, `Ch. ${chapter} prose`) : ''
+  const [zhKind, enKind] = target ? variantKindLabel(target.kind) : ['草稿', 'Draft']
   return (
     <div className="wa-card">
       <div className="wa-card-head">
@@ -413,7 +414,7 @@ export function QuickFinalizeCard() {
           <button type="button" className="wa-editor-bar-btn" key={slot}
             disabled={!target?.enabled.includes(slot)}
             onClick={() => void target?.run(slot)}>
-            {text(`定稿草稿 ${slot}`, `Finalize #${slot}`)}
+            {text(`定稿${zhKind} ${slot}`, `Finalize ${enKind} ${slot}`)}
           </button>
         ))}
       </div>

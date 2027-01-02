@@ -235,6 +235,7 @@ pub fn run_global_search(conn: &Connection, req: &Value) -> Result<Value, String
     }
 
     if scope.outline_and_blueprints {
+        let mut core_synopsis = String::new();
         let core_fields: &[(&str, &str)] = &[
             ("premise", "故事前提"),
             ("worldbuilding", "世界观设定"),
@@ -253,6 +254,9 @@ pub fn run_global_search(conn: &Connection, req: &Value) -> Result<Value, String
                     |r| r.get(0),
                 )
                 .unwrap_or_default();
+            if *col == "synopsis" {
+                core_synopsis = text.clone();
+            }
             let (count, snippets) = extract_snippets(&text, &re, 4);
             if count > 0 {
                 total_matches += count;
@@ -260,10 +264,63 @@ pub fn run_global_search(conn: &Connection, req: &Value) -> Result<Value, String
                     "kind": "outline",
                     "id": format!("outline:{col}"),
                     "label": label,
-                    "sublabel": "大纲构架",
+                    "sublabel": if *col == "synopsis" { "大纲构架" } else { "作品设定" },
                     "matchCount": count,
                     "snippets": snippets,
                 }));
+            }
+        }
+
+        if let Ok(mut stmt) = conn.prepare(
+            "SELECT kind, scope_key, title, content
+             FROM creative_variant_finalizations
+             WHERE kind IN ('outline', 'blueprint')
+             ORDER BY kind, scope_key",
+        ) {
+            if let Ok(rows) = stmt.query_map([], |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2).unwrap_or_default(),
+                    r.get::<_, String>(3).unwrap_or_default(),
+                ))
+            }) {
+                for (kind, scope_key, title, content) in rows.flatten() {
+                    if kind == "outline" && scope_key == "book" && !core_synopsis.trim().is_empty() && content.trim() == core_synopsis.trim() {
+                        let (title_count, _) = extract_snippets(&title, &re, 1);
+                        if title_count == 0 {
+                            continue;
+                        }
+                    }
+                    let combined = format!("{title}\n{content}");
+                    let (count, snippets) = extract_snippets(&combined, &re, 4);
+                    if count == 0 {
+                        continue;
+                    }
+                    total_matches += count;
+                    let ch_num = scope_key
+                        .strip_prefix("chapter:")
+                        .and_then(|s| s.parse::<i64>().ok());
+                    let (target_kind, label, sublabel) = if kind == "outline" {
+                        ("outline", "大纲定稿".to_string(), "大纲构架")
+                    } else if let Some(c) = ch_num {
+                        ("blueprint", format!("第 {c} 章细纲定稿"), "细纲定稿")
+                    } else {
+                        ("blueprint", "全书细纲定稿".to_string(), "细纲定稿")
+                    };
+                    let mut item = json!({
+                        "kind": target_kind,
+                        "id": format!("variant-final:{kind}:{scope_key}"),
+                        "label": label,
+                        "sublabel": sublabel,
+                        "matchCount": count,
+                        "snippets": snippets,
+                    });
+                    if let Some(c) = ch_num {
+                        item["chapterNumber"] = json!(c);
+                    }
+                    results.push(item);
+                }
             }
         }
 
@@ -307,6 +364,34 @@ pub fn run_global_search(conn: &Connection, req: &Value) -> Result<Value, String
                 }
             }
         }
+
+        if let Ok(mut stmt) = conn.prepare(
+            "SELECT id, title, author_intent FROM narrative_thread_plans ORDER BY id ASC",
+        ) {
+            if let Ok(rows) = stmt.query_map([], |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, String>(1).unwrap_or_default(),
+                    r.get::<_, String>(2).unwrap_or_default(),
+                ))
+            }) {
+                for (id, title, intent) in rows.flatten() {
+                    let combined = format!("{title}\n{intent}");
+                    let (count, snippets) = extract_snippets(&combined, &re, 4);
+                    if count > 0 {
+                        total_matches += count;
+                        results.push(json!({
+                            "kind": "outline",
+                            "id": format!("thread:{id}"),
+                            "label": format!("伏笔 · {title}"),
+                            "sublabel": "伏笔安排",
+                            "matchCount": count,
+                            "snippets": snippets,
+                        }));
+                    }
+                }
+            }
+        }
     }
 
     if scope.draft_variants {
@@ -330,16 +415,26 @@ pub fn run_global_search(conn: &Connection, req: &Value) -> Result<Value, String
                         let ch_num = scope_key
                             .strip_prefix("chapter:")
                             .and_then(|s| s.parse::<i64>().ok());
-                        let label = match kind.as_str() {
-                            "draft" => format!("第 {} 章 · 草稿{slot}", ch_num.unwrap_or(0)),
-                            "blueprint" => format!("细纲候选 {slot} ({scope_key})"),
-                            _ => format!("大纲候选 {slot}"),
+                        let (target_kind, label, sublabel) = match kind.as_str() {
+                            "draft" => (
+                                "draft-variant",
+                                format!("第 {} 章 · 草稿{slot}", ch_num.unwrap_or(0)),
+                                "草稿候选",
+                            ),
+                            "blueprint" => (
+                                "blueprint",
+                                ch_num
+                                    .map(|c| format!("第 {c} 章 · 细纲{slot}"))
+                                    .unwrap_or_else(|| format!("全书细纲 · 候选{slot}")),
+                                "细纲候选",
+                            ),
+                            _ => ("outline", format!("大纲候选 {slot}"), "大纲候选"),
                         };
                         let mut item = json!({
-                            "kind": "draft-variant",
+                            "kind": target_kind,
                             "id": format!("variant:{kind}:{scope_key}:{slot}"),
                             "label": label,
-                            "sublabel": "多稿候选",
+                            "sublabel": sublabel,
                             "matchCount": count,
                             "snippets": snippets,
                         });
@@ -391,6 +486,70 @@ pub fn run_global_search(conn: &Connection, req: &Value) -> Result<Value, String
                             "label": name,
                             "sublabel": "人物卡片",
                             "characterId": cid,
+                            "matchCount": count,
+                            "snippets": snippets,
+                        }));
+                    }
+                }
+            }
+        }
+
+        if let Ok(mut stmt) = conn.prepare(
+            "SELECT a.rowid, a.character_id, c.name, a.name
+             FROM character_aliases a
+             JOIN characters c ON c.character_id = a.character_id
+             WHERE COALESCE(c.retired, 0) = 0
+             ORDER BY a.rowid ASC",
+        ) {
+            if let Ok(rows) = stmt.query_map([], |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, String>(1).unwrap_or_default(),
+                    r.get::<_, String>(2).unwrap_or_default(),
+                    r.get::<_, String>(3).unwrap_or_default(),
+                ))
+            }) {
+                for (rowid, cid, char_name, alias) in rows.flatten() {
+                    let (count, snippets) = extract_snippets(&alias, &re, 4);
+                    if count > 0 {
+                        total_matches += count;
+                        results.push(json!({
+                            "kind": "character",
+                            "id": format!("character-alias:{cid}:{rowid}"),
+                            "label": format!("{char_name}（别名：{alias}）"),
+                            "sublabel": "人物别名",
+                            "characterId": cid,
+                            "matchCount": count,
+                            "snippets": snippets,
+                        }));
+                    }
+                }
+            }
+        }
+
+        if let Ok(mut stmt) = conn.prepare(
+            "SELECT relationship_id, source_character_id, source_display_snapshot, target_display_snapshot, relation
+             FROM character_relationships ORDER BY rowid ASC",
+        ) {
+            if let Ok(rows) = stmt.query_map([], |r| {
+                Ok((
+                    r.get::<_, String>(0).unwrap_or_default(),
+                    r.get::<_, String>(1).unwrap_or_default(),
+                    r.get::<_, String>(2).unwrap_or_default(),
+                    r.get::<_, String>(3).unwrap_or_default(),
+                    r.get::<_, String>(4).unwrap_or_default(),
+                ))
+            }) {
+                for (rel_id, src_id, src_name, dst_name, relation) in rows.flatten() {
+                    let (count, snippets) = extract_snippets(&relation, &re, 4);
+                    if count > 0 {
+                        total_matches += count;
+                        results.push(json!({
+                            "kind": "character",
+                            "id": format!("character-rel:{rel_id}"),
+                            "label": format!("{src_name} ↔ {dst_name}"),
+                            "sublabel": "人物关系",
+                            "characterId": src_id,
                             "matchCount": count,
                             "snippets": snippets,
                         }));
@@ -453,7 +612,7 @@ pub fn run_global_replace(conn: &Connection, req: &Value) -> Result<Value, Strin
         let tbl = draft_table_name(&tx);
         let mut drafts = Vec::new();
         let sql = format!(
-            "SELECT d.id, d.content_id, d.status, c.body
+            "SELECT d.id, d.content_id, d.chapter_number, d.status, c.body
              FROM {tbl} d
              JOIN contents c ON c.id = d.content_id
              WHERE d.status IS NOT 'deleted'
@@ -469,14 +628,15 @@ pub fn run_global_replace(conn: &Connection, req: &Value) -> Result<Value, Strin
                 Ok((
                     r.get::<_, i64>(0)?,
                     r.get::<_, i64>(1)?,
-                    r.get::<_, String>(2).unwrap_or_else(|_| "draft".into()),
-                    r.get::<_, String>(3).unwrap_or_default(),
+                    r.get::<_, i64>(2)?,
+                    r.get::<_, String>(3).unwrap_or_else(|_| "draft".into()),
+                    r.get::<_, String>(4).unwrap_or_default(),
                 ))
             }) {
                 drafts.extend(rows.flatten());
             }
         }
-        for (draft_id, content_id, status, body) in drafts {
+        for (draft_id, content_id, ch_num, status, body) in drafts {
             let is_fin = status == "finalized";
             let (next, count) = replace_with_regex(&body, &re, replacement, is_regex);
             if count == 0 {
@@ -499,6 +659,10 @@ pub fn run_global_replace(conn: &Connection, req: &Value) -> Result<Value, Strin
                 let _ = tx.execute(
                     "UPDATE finalization_outbox_all SET content_snapshot = ?1, content_hash = ?2, content_revision = content_revision + 1, updated_at = datetime('now') WHERE draft_id = ?3",
                     params![next, hash, draft_id],
+                );
+                let _ = tx.execute(
+                    "UPDATE creative_variant_finalizations SET content = ?1 WHERE kind = 'draft' AND scope_key = ?2",
+                    params![next, format!("chapter:{ch_num}")],
                 );
             }
             replaced_occurrences += count;
@@ -539,6 +703,44 @@ pub fn run_global_replace(conn: &Connection, req: &Value) -> Result<Value, Strin
             }
         }
 
+        let mut fin_variants = Vec::new();
+        if let Ok(mut stmt) = tx.prepare(
+            "SELECT kind, scope_key, title, content FROM creative_variant_finalizations WHERE kind IN ('outline', 'blueprint')",
+        ) {
+            if let Ok(rows) = stmt.query_map([], |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2).unwrap_or_default(),
+                    r.get::<_, String>(3).unwrap_or_default(),
+                ))
+            }) {
+                fin_variants.extend(rows.flatten());
+            }
+        }
+        for (kind, scope_key, title, content) in fin_variants {
+            let (t2, c1) = replace_with_regex(&title, &re, replacement, is_regex);
+            let (b2, c2) = replace_with_regex(&content, &re, replacement, is_regex);
+            if c1 + c2 > 0 {
+                tx.execute(
+                    "UPDATE creative_variant_finalizations SET title = ?1, content = ?2 WHERE kind = ?3 AND scope_key = ?4",
+                    params![t2, b2, kind, scope_key],
+                )
+                .map_err(|e| e.to_string())?;
+                if kind == "outline" && scope_key == "book" {
+                    let _ = tx.execute(
+                        "UPDATE project_core SET synopsis = ?1, updated_at = datetime('now') WHERE id = 'main'",
+                        [&b2],
+                    );
+                    touched.insert("setup");
+                } else {
+                    touched.insert("blueprints");
+                }
+                replaced_occurrences += c1 + c2;
+                updated_targets += 1;
+            }
+        }
+
         let mut bps = Vec::new();
         if let Ok(mut stmt) = tx.prepare(
             "SELECT chapter_number, title, purpose, key_events, suspense_hook, user_guidance, notes FROM blueprints",
@@ -576,6 +778,37 @@ pub fn run_global_replace(conn: &Connection, req: &Value) -> Result<Value, Strin
                 touched.insert("blueprints");
             }
         }
+
+        let mut threads = Vec::new();
+        if let Ok(mut stmt) = tx.prepare("SELECT id, title, author_intent FROM narrative_thread_plans") {
+            if let Ok(rows) = stmt.query_map([], |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, String>(1).unwrap_or_default(),
+                    r.get::<_, String>(2).unwrap_or_default(),
+                ))
+            }) {
+                threads.extend(rows.flatten());
+            }
+        }
+        for (id, title, intent) in threads {
+            let (mut t2, mut c1) = replace_with_regex(&title, &re, replacement, is_regex);
+            if c1 > 0 && t2.trim().is_empty() {
+                t2 = title;
+                c1 = 0;
+            }
+            let (i2, c2) = replace_with_regex(&intent, &re, replacement, is_regex);
+            if c1 + c2 > 0 {
+                tx.execute(
+                    "UPDATE narrative_thread_plans SET title = ?1, author_intent = ?2, updated_at = datetime('now') WHERE id = ?3",
+                    params![t2, i2, id],
+                )
+                .map_err(|e| e.to_string())?;
+                replaced_occurrences += c1 + c2;
+                updated_targets += 1;
+                touched.insert("plot");
+            }
+        }
     }
 
     if scope.draft_variants {
@@ -604,7 +837,17 @@ pub fn run_global_replace(conn: &Connection, req: &Value) -> Result<Value, Strin
                 .map_err(|e| e.to_string())?;
                 replaced_occurrences += c1 + c2;
                 updated_targets += 1;
-                touched.insert("drafts");
+                match kind.as_str() {
+                    "outline" => {
+                        touched.insert("setup");
+                    }
+                    "blueprint" => {
+                        touched.insert("blueprints");
+                    }
+                    _ => {
+                        touched.insert("drafts");
+                    }
+                }
             }
         }
     }
@@ -640,7 +883,11 @@ pub fn run_global_replace(conn: &Connection, req: &Value) -> Result<Value, Strin
         }
         let mut char_changed = false;
         for (cid, name, app, pers, bg, ab, mot, arc, notes, loc, pow, phy, men, itm, evt) in chars {
-            let (n2, c1) = replace_with_regex(&name, &re, replacement, is_regex);
+            let (mut n2, mut c1) = replace_with_regex(&name, &re, replacement, is_regex);
+            if c1 > 0 && n2.trim().is_empty() {
+                n2 = name;
+                c1 = 0;
+            }
             let (a2, c2) = replace_with_regex(&app, &re, replacement, is_regex);
             let (p2, c3) = replace_with_regex(&pers, &re, replacement, is_regex);
             let (b2, c4) = replace_with_regex(&bg, &re, replacement, is_regex);
@@ -678,6 +925,53 @@ pub fn run_global_replace(conn: &Connection, req: &Value) -> Result<Value, Strin
                 char_changed = true;
             }
         }
+
+        let mut aliases = Vec::new();
+        if let Ok(mut stmt) = tx.prepare(
+            "SELECT a.rowid, a.name FROM character_aliases a
+             JOIN characters c ON c.character_id = a.character_id
+             WHERE COALESCE(c.retired, 0) = 0",
+        ) {
+            if let Ok(rows) = stmt.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1).unwrap_or_default()))) {
+                aliases.extend(rows.flatten());
+            }
+        }
+        for (rowid, alias) in aliases {
+            let (next, count) = replace_with_regex(&alias, &re, replacement, is_regex);
+            if count > 0 && !next.trim().is_empty() {
+                if let Ok(changed) = tx.execute(
+                    "UPDATE OR IGNORE character_aliases SET name = ?1 WHERE rowid = ?2",
+                    params![next, rowid],
+                ) {
+                    if changed > 0 {
+                        replaced_occurrences += count;
+                        updated_targets += 1;
+                        char_changed = true;
+                    }
+                }
+            }
+        }
+
+        let mut rels = Vec::new();
+        if let Ok(mut stmt) = tx.prepare("SELECT relationship_id, relation FROM character_relationships") {
+            if let Ok(rows) = stmt.query_map([], |r| Ok((r.get::<_, String>(0).unwrap_or_default(), r.get::<_, String>(1).unwrap_or_default()))) {
+                rels.extend(rows.flatten());
+            }
+        }
+        for (rel_id, relation) in rels {
+            let (next, count) = replace_with_regex(&relation, &re, replacement, is_regex);
+            if count > 0 && !next.trim().is_empty() {
+                tx.execute(
+                    "UPDATE character_relationships SET relation = ?1 WHERE relationship_id = ?2",
+                    params![next, rel_id],
+                )
+                .map_err(|e| e.to_string())?;
+                replaced_occurrences += count;
+                updated_targets += 1;
+                char_changed = true;
+            }
+        }
+
         if char_changed {
             let _ = tx.execute(
                 "UPDATE character_identity_meta SET revision = revision + 1 WHERE id = 'main'",

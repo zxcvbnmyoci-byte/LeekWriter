@@ -52,10 +52,9 @@ Agent（AI 智能体客户端）是能直接调用本地工具、读写作品资
 
 ## 下载与签名说明
 
-本次 1.12.2 的 Mac 安装镜像为 `LeekWriter-mac-arm64-1.12.2.dmg`。请备份作品后升级。新格式支持六份草稿，1.9.2 无法打开升级后的作品。在线下载以实际发布的版本为准。
-
-- **macOS (Apple Silicon)**：发布后可前往 [Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) 下载 `LeekWriter-mac-arm64-1.12.2.dmg`（纯 Rust + Tauri 2 构建，仅使用 ad-hoc 签名，未使用 Developer ID 签名或公证；首次打开如遇系统拦截，请在「系统设置 → 隐私与安全性」中选择「仍要打开」）。
-- **Windows x64**：发布后可前往 [Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) 下载安装版 `LeekWriter_1.12.2_x64-setup.exe` 或便携免安装版 `LeekWriter_1.12.2_x64-portable.exe`（安装包未进行代码签名，首次运行如遇 SmartScreen 提示请选择「仍要运行」）。
+- **macOS (Apple Silicon)**：前往 [Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) 下载 `LeekWriter-mac-arm64-1.12.4.dmg`（纯 Rust + Tauri 2 构建，仅使用 ad-hoc 签名，未使用 Developer ID 签名或公证；首次打开如遇系统拦截，请在「系统设置 → 隐私与安全性」中选择「仍要打开」）。
+- **Windows x64**：前往 [Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) 下载安装版 `LeekWriter_1.12.4_x64-setup.exe` 或便携免安装版 `LeekWriter_1.12.4_x64-portable.exe`（安装包未进行代码签名，首次运行如遇 SmartScreen 提示请选择「仍要运行」）。
+- **升级提醒**：请先备份作品后再升级；新版采用六槽位草稿格式，1.9.x 及更早版本无法打开升级后的作品。
 
 [深色书房预览](docs/assets/readme/shelf-zh-dark.png)
 

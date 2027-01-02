@@ -208,6 +208,12 @@ pub(super) fn run(lock: &WritingLockState, args: &Value) -> Result<Value, String
             if committed["committed"] != true {
                 return Err("FINALIZATION_NOT_COMMITTED".into());
             }
+            if slot.is_some() {
+                let _ = tx.execute(
+                    "DELETE FROM book_extras WHERE key = ?1",
+                    [format!("manuscript:chapter:{n}")],
+                );
+            }
             receipt["draftId"] = json!(id);
             receipt["finalizationId"] = committed["finalizationId"].clone();
         }

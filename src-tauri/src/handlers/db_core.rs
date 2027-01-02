@@ -15,7 +15,7 @@ pub fn read_project_core_value(conn: &Connection) -> Option<Value> {
             |r| r.get::<_, String>(0),
         )
         .ok();
-    conn.query_row(
+    let mut core = conn.query_row(
         "SELECT project_name, genre, sub_genre, target_audience, total_chapters, words_per_chapter,
                 writing_language, creative_strategy, narrative_thread_dormant_threshold,
                 plot_structure, narrative_pov, writing_style, reference_works, global_guidance,
@@ -56,7 +56,28 @@ pub fn read_project_core_value(conn: &Connection) -> Option<Value> {
     )
     .optional()
     .ok()
-    .flatten()
+    .flatten()?;
+    if core
+        .get("synopsis")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .is_empty()
+    {
+        if let Ok(Some(fin_outline)) = conn
+            .query_row(
+                "SELECT content FROM creative_variant_finalizations WHERE kind = 'outline' AND scope_key = 'book'",
+                [],
+                |r| r.get::<_, String>(0),
+            )
+            .optional()
+        {
+            if !fin_outline.trim().is_empty() {
+                core["synopsis"] = json!(fin_outline);
+            }
+        }
+    }
+    Some(core)
 }
 
 pub fn update_project_core_from_json(conn: &Connection, data: &Value) -> Result<(), String> {
@@ -291,6 +312,14 @@ pub(crate) fn finalize_variant(conn: &Connection, p: &Value) -> Result<Value, St
         params![kind, scope_key, source_slot, title, content, ts],
     )
     .map_err(|e| e.to_string())?;
+    if kind == "outline" && scope_key == "book" {
+        let _ = conn.execute("INSERT OR IGNORE INTO project_core (id) VALUES ('main')", []);
+        conn.execute(
+            "UPDATE project_core SET synopsis = ?1, updated_at = datetime('now') WHERE id = 'main'",
+            [content],
+        )
+        .map_err(|e| e.to_string())?;
+    }
     Ok(json!({
         "success": true,
         "finalization": {
@@ -589,13 +618,35 @@ pub fn handle(state: &AppState, channel: &str, args: &[Value]) -> Result<Value, 
         }
         "db:blueprint-delete" => {
             let ch = args.first().and_then(|v| v.as_i64()).unwrap_or(0);
-            conn.execute("DELETE FROM blueprints WHERE chapter_number = ?1", [ch])
+            let scope_key = format!("chapter:{ch}");
+            let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+            tx.execute("DELETE FROM blueprints WHERE chapter_number = ?1", [ch])
                 .map_err(|e| e.to_string())?;
+            tx.execute(
+                "DELETE FROM creative_variants WHERE kind = 'blueprint' AND scope_key = ?1",
+                [&scope_key],
+            )
+            .map_err(|e| e.to_string())?;
+            tx.execute(
+                "DELETE FROM creative_variant_finalizations WHERE kind = 'blueprint' AND scope_key = ?1",
+                [&scope_key],
+            )
+            .map_err(|e| e.to_string())?;
+            tx.commit().map_err(|e| e.to_string())?;
             Ok(json!({ "success": true }))
         }
         "db:blueprint-clear-all" => {
-            conn.execute("DELETE FROM blueprints", [])
+            let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+            tx.execute("DELETE FROM blueprints", [])
                 .map_err(|e| e.to_string())?;
+            tx.execute("DELETE FROM creative_variants WHERE kind = 'blueprint'", [])
+                .map_err(|e| e.to_string())?;
+            tx.execute(
+                "DELETE FROM creative_variant_finalizations WHERE kind = 'blueprint'",
+                [],
+            )
+            .map_err(|e| e.to_string())?;
+            tx.commit().map_err(|e| e.to_string())?;
             Ok(json!({ "success": true }))
         }
         "db:blueprint-update-notes" => {
@@ -1032,15 +1083,15 @@ pub fn handle(state: &AppState, channel: &str, args: &[Value]) -> Result<Value, 
         "db:draft-delete" => {
             let id = args.first().and_then(|v| v.as_i64()).unwrap_or(0);
             let tbl = draft_table_name(conn);
-            let status: Option<String> = conn
+            let row: Option<(String, i64)> = conn
                 .query_row(
-                    &format!("SELECT status FROM {tbl} WHERE id = ?1"),
+                    &format!("SELECT status, chapter_number FROM {tbl} WHERE id = ?1"),
                     [id],
-                    |r| r.get(0),
+                    |r| Ok((r.get(0)?, r.get(1)?)),
                 )
                 .optional()
                 .map_err(|e| e.to_string())?;
-            if status.as_deref() == Some("finalized") {
+            if row.as_ref().map(|(s, _)| s.as_str()) == Some("finalized") {
                 return Ok(json!({
                     "success": false,
                     "errorCode": "FINALIZED_DRAFT_DELETE_REQUIRED",
@@ -1049,6 +1100,12 @@ pub fn handle(state: &AppState, channel: &str, args: &[Value]) -> Result<Value, 
             }
             conn.execute(&format!("DELETE FROM {tbl} WHERE id = ?1"), [id])
                 .map_err(|e| e.to_string())?;
+            if let Some((_, ch_num)) = row {
+                let _ = conn.execute(
+                    "DELETE FROM book_extras WHERE key = ?1 AND data = ?2",
+                    params![format!("manuscript:chapter:{ch_num}"), id.to_string()],
+                );
+            }
             Ok(json!({ "success": true }))
         }
         "db:draft-authority-sequence" => chapter_sequence(conn).map_err(|e| e.to_string()),

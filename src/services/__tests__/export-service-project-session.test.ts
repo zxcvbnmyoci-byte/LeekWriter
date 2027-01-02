@@ -641,3 +641,48 @@ it('includes unsaved prose in TXT without modifying the published version', asyn
     expect(useEditorStore.getState().tabs[0].dirty).toBe(true)
   } finally { useEditorStore.setState({ tabs: original }) }
 })
+
+it('includes outline in split-md and txt exports and preserves literal prose punctuation in txt', async () => {
+  vi.mocked(ipc.invokeWithProjectSession).mockImplementation((async (_session: ProjectSessionContext, channel: string) => {
+    if (channel === 'db:draft-export-snapshot') return [{
+      draftId: 1,
+      chapterNumber: 1,
+      version: 1,
+      title: '迷雾',
+      content: '他写下 *密语* 与 `坐标`，\n---\n随后转身离开。',
+      finalizationId: 'finalization-1',
+      contentHash: 'a'.repeat(64),
+    }] as never
+    if (channel === 'db:draft-export-authority-current') return true as never
+    if (channel === 'db:project-core-get') return { synopsis: '全书大纲定稿内容' } as never
+    throw new Error(`Unexpected channel: ${channel}`)
+  }) as never)
+
+  const splitRes = await exportNovel(
+    { format: 'split-md', grantId: 'export-grant', includeOutline: true },
+    projectSnapshot,
+    projectSession,
+  )
+  expect(splitRes.success).toBe(true)
+  expect(ipc.invoke).toHaveBeenCalledWith(
+    'fs:grant-write-file',
+    'export-grant',
+    expect.stringMatching(/^Project A-[^/]+\/00-outline\.md$/u),
+    '全书大纲定稿内容',
+  )
+
+  vi.mocked(ipc.invoke).mockClear()
+  const txtRes = await exportNovel(
+    { format: 'txt', grantId: 'export-grant', includeOutline: true },
+    projectSnapshot,
+    projectSession,
+  )
+  expect(txtRes.success).toBe(true)
+  const txtWrite = vi.mocked(ipc.invoke).mock.calls.find(([ch]) => ch === 'fs:grant-write-file')
+  expect(txtWrite?.[2]).toBe('Project A.txt')
+  const txtBody = String(txtWrite?.[3] ?? '')
+  expect(txtBody).toContain('全书大纲定稿内容')
+  expect(txtBody).toContain('第1章 迷雾')
+  expect(txtBody).not.toContain('# 第1章 迷雾')
+  expect(txtBody).toContain('他写下 *密语* 与 `坐标`，\n---\n随后转身离开。')
+})
