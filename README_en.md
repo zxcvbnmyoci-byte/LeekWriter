@@ -40,16 +40,16 @@ For the same budget, an Agent subscription typically delivers **10x+ more usable
 
 ## Downloads & signing disclosure
 
-The 1.11.1 Mac image is `LeekWriter-mac-arm64-1.11.1.dmg`. Back up books before upgrading. Version 1.9.2 cannot open books upgraded to six slots. Check Releases for available builds.
+The 1.12.2 Mac image is `LeekWriter-mac-arm64-1.12.2.dmg`. Back up books before upgrading. Version 1.9.2 cannot open books upgraded to six slots. Check Releases for available builds.
 
-- **macOS (Apple Silicon)**: When published, download `LeekWriter-mac-arm64-1.11.1.dmg` from [Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) (pure Rust + Tauri 2 build, ad-hoc signed, with no Developer ID signature and not notarized).
-- **Windows x64**: When published, download the installer `LeekWriter_1.11.1_x64-setup.exe` or portable build `LeekWriter_1.11.1_x64-portable.exe` from [Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) (not code-signed; choose "Run anyway" if Windows SmartScreen prompts).
+- **macOS (Apple Silicon)**: When published, download `LeekWriter-mac-arm64-1.12.2.dmg` from [Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) (pure Rust + Tauri 2 build, ad-hoc signed, with no Developer ID signature and not notarized).
+- **Windows x64**: When published, download the installer `LeekWriter_1.12.2_x64-setup.exe` or portable build `LeekWriter_1.12.2_x64-portable.exe` from [Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) (not code-signed; choose "Run anyway" if Windows SmartScreen prompts).
 
 ## Connect an Agent (MCP)
 
 1. Enable MCP in **Settings → Agent MCP**, then click **Copy for Agent** to copy the MCP configuration and writing guide.
 2. Open your Agent client and paste the configuration to connect automatically.
-3. Manual edits to the active book are locked while AI is writing; you can still open other books. Pausing, finishing, or 10 minutes of inactivity unlocks the book automatically.
+3. Agents can work on separate books concurrently. Wish mode writes editable main prose. Stop writing on a specific cover to take over that book.
 
 ## Local build
 

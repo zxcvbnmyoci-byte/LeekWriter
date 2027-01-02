@@ -623,24 +623,26 @@
   .stage-lib-main .stage-starts { grid-template-columns: 1fr; }
   .stage-lib-main .stage-start { flex-direction: row; align-items: center; }
 }
+.stage-book-face { position: relative; }
+.stage-book-face > .stage-book-cover { width: 100%; }
+.stage-book-face:has(.agent-ribbon) .stage-book-cover { opacity: .58; }
 .agent-ribbon {
-  display: flex; align-items: center; justify-content: center; gap: 12px;
-  padding: 6px 20px; font-size: 13px; color: var(--ink);
-  background: color-mix(in srgb, var(--ok) 9%, var(--paper));
-  border-block: 1px solid color-mix(in srgb, var(--ok) 20%, transparent);
+  position: absolute; inset: 50% auto auto 50%; transform: translate(-50%, -50%);
+  z-index: 2; width: min(138px, 92%); padding: 12px 5px 9px; text-align: center;
+  color: var(--ink); background: var(--paper); border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-lg); box-shadow: var(--stage-cover-drop);
 }
-.agent-ribbon > svg { flex: none; color: var(--ok); }
-.agent-ribbon strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.agent-ribbon span { color: var(--ink-2); }
+.agent-ribbon strong, .agent-ribbon button {
+  display: inline-flex; align-items: center; justify-content: center;
+  gap: 5px; font-size: 13px; line-height: 1.4;
+}
+.agent-ribbon strong svg { color: var(--ok); }
 .agent-ribbon button {
-  display: inline-flex; gap: 6px; align-items: center; padding: 7px 12px; flex: none;
-  background: var(--paper); border: 1px solid var(--rule-strong); border-radius: var(--radius-control);
-  cursor: pointer; color: var(--ink);
+  width: 95%; margin-top: 8px; padding: 6px 2px; color: var(--ink); cursor: pointer;
+  border-radius: var(--radius-control); border: 1px solid var(--rule); background: var(--surface-2);
 }
 .agent-ribbon button:hover { border-color: var(--ok); }
-.agent-ribbon button:active { background: var(--sunken); }
 .agent-ribbon button:focus-visible { box-shadow: var(--focus-ring); }
-@media (max-width: 760px) { .agent-ribbon span { display: none; } }
 .agent-entry { position: relative; display: flex; align-items: center; min-width: 0; }
 .agent-entry > .pi-btn { position: absolute; right: 5px; color: var(--ink-2); }
 .wa-sidebar-foot .agent-entry > .stage-row { width: 100%; padding-right: 36px; }

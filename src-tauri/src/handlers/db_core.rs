@@ -238,9 +238,14 @@ pub fn get_creative_variant_group(conn: &Connection, kind: &str, scope_key: &str
         .ok()
         .flatten();
 
+    let main_draft_id = if kind=="draft" {
+        conn.query_row("SELECT CAST(data AS INTEGER) FROM book_extras WHERE key=?1",
+            [format!("manuscript:{scope_key}")], |row| row.get::<_,i64>(0)).optional().ok().flatten()
+    } else {None};
     json!({
         "kind": kind,
         "scopeKey": scope_key,
+        "mainDraftId": main_draft_id,
         "slots": slots_map,
         "finalization": finalization
     })

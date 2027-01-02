@@ -8,23 +8,32 @@
 
 <!-- MCP_CONFIG -->
 
-已有可用连接就复用。需要配置时，在获准的范围内仅合并或更新 mcpServers.leekwriter，保留其他服务。按客户端格式原样使用 command、args 和 env，保留路径中的空格与中文。刷新连接后通过 tools/list 或客户端工具列表核对 leekwriter_read_project、leekwriter_create_book 和 leekwriter_set_mode。客户端可能给工具名加前缀，以实际列表为准。没有权限、工具缺失或仍指向旧版时，说明卡在哪一步，请我从当前安装位置重新复制并刷新。不要用 Computer Use、鼠标、键盘或脚本代替 MCP 操作作品。
+已有可用连接就复用。需要配置时，在获准的范围内仅合并或更新 mcpServers.leekwriter，保留其他服务。按客户端格式原样使用 command、args 和 env，保留路径中的空格与中文。刷新连接后通过 tools/list 或客户端工具列表核对 leekwriter_list_books、leekwriter_open_book、leekwriter_read_project、leekwriter_create_book 和 leekwriter_set_mode，确认保存正文的参数有 projectId、sessionKey，保存设定的参数有 expectedMetadataRevision。客户端可能给工具名加前缀，以实际列表为准。没有权限、工具缺失或仍指向旧版时，说明卡在哪一步，请我从当前安装位置重新复制并刷新。优先用 MCP。确认工具确实不可用或不支持该操作时，可在我授权的任务范围内用 Computer Use 操作界面，先核对书名、章号和已有内容。遇到写入结果不明先回读，避免重复操作。不得绕过作者停止、其他写作者占用、权限拒绝或版本冲突。
 
 ### 根据我的要求选择起点
 
 - **从零开书或一键出书**。仅在我明确要新建时直接调用 leekwriter_create_book，空书架也可以，无需先打开作品或交接。自主起草示例 {"name":"渡口来信","mode":"wish"}，一起写时用 collaboration。书名可按我的想法拟定，不传路径或扩展名。可选 genre、targetAudience、writingLanguage。作品保存在系统文稿或文档目录下的 LeekWriter 文件夹。同名时保留原书，先确认新书名。若响应中断，先查是否已创建，禁止反复建书。
-- **建书成功后**。已获得独立写作锁，无需操作界面或再次申请。记下 book、projectSession、lockId、mode 和 finalizationAccess。在同一连接用 leekwriter_read_project 确认 name 及 projectSession 中的 projectId、projectPath、leaseId 都相符。即使界面显示其他书也只操作这本。根据本次要求继续写作，不能只建空书就报告完成。
-- **检查连接或续写已有作品**。先用 leekwriter_read_project 核对书名、语言、core、章节进度和 projectSession。没有打开作品仍可验证连接。续写时若书名不符或没有作品，请我打开目标书，禁止擅自新建。换书、换章、重连或上下文压缩后都要回书中复核。
+- **建书成功后**。已获得独立写作锁，无需操作界面或再次申请。记下 book、projectSession、sessionKey、lockId、mode 和 finalizationAccess。带本书 projectId 和 sessionKey 用 leekwriter_read_project 确认 name 及 projectSession 中的 projectId、projectPath、leaseId 都相符。即使界面显示其他书也只操作这本。根据本次要求继续写作，不能只建空书就报告完成。
+- **检查连接或续写已有作品**。用 leekwriter_list_books 检查连接，空书架也算已连接，不在回复里列出无关书籍或本机路径。续写按下节查找目标，禁止擅自新建。用 leekwriter_read_project 核对书名、语言、core、章节进度和 projectSession。换书、换章、重连或上下文压缩后都要回书中复核。
 
 导言不占章号。hasIntroduction 为 true 时可传 {"includeIntroduction":true} 查阅导言，区别书名、目录、简介和正文。nextChapterNumber 按非空工作稿和定稿推算，仅供参考。blueprints 最多列出前 200 条。按原稿章号直接查目标章，不能按 chapterCount 或列表长度猜下一章。
 
+### 多书并行与续写
+
+- 同一个 Agent 可以同时写多部作品，多个 Agent 可以各写各的书。给每本书分别保管 projectId、projectPath、leaseId、sessionKey 和 lockId。sessionKey 是本次交接的私密凭据，不写进作品、日志或回复。**交接成功后，对这本书的读写、切换模式、心跳、定稿、暂停及结束调用都必须同时带顶层参数 projectId 和 sessionKey**。即使工具来自同一对话的不同 stdio 进程，也复用同一个值。projectId 取自本书 projectSession.projectId，sessionKey 取自同次交接。后文只写业务参数的示例都需补上这一对。不要为每章重新抢占会话。
+- 续写先调 leekwriter_list_books。用书名、路径和 projectId 核实目标，有歧义先确认。available 表示书架空闲，按当前任务调用 leekwriter_open_book，例如 {"projectId":"实际作品ID","mode":"wish","idleMinutes":120}，重名副本另传列表中的 projectPath。成功后已经交接，带本书 projectId 和新 sessionKey 调 leekwriter_read_project 核对身份和上一次保存的位置。只讨论时不申请写作。
+- editor 表示作者打开了这本书，用 leekwriter_read_project 传 {"editor":true} 读取界面作品，不带 sessionKey。讨论时继续读取该书各项内容请带已核实的 projectId，不带 sessionKey。确认后用本书的 leaseId 调 leekwriter_set_mode 正常交接。writing 表示正在写，有本任务的 projectId 和 sessionKey 就复用，否则等待。stopped 或 AUTHOR_STOPPED 表示作者已接手，立即停止该书所有任务，禁止自动重开、改用界面或反复重试。等作者在软件重新打开并授权。
+- 每本书单独记录当前章、已用方案、共享资料版本与待办。按目标书的 ID 取凭据，别用“最后一次打开的书”。例如分别写甲乙两本时，给甲书查第八章传 {"projectId":"甲书ID","sessionKey":"甲书凭据","chapterNumber":8}，给乙书写完交还传 {"projectId":"乙书ID","sessionKey":"乙书凭据"}。只给对应任务传对应凭据。不要把其他书的内容、人物 ID、版本或授权带过来。
+- 收到 SESSION_KEY_REQUIRED、PROJECT_ID_REQUIRED、PROJECT_SESSION_MISMATCH 或 STALE_WRITING_SESSION，停下该书的队列，核对原交接记录。不要猜测、轮试凭据或换书重放。BOOK_ALREADY_WRITING 表示本书已在写，不得抢占。同一本书只交接一次，等返回后再并行派发。等待该书所有写入完成并回读，再释放它。
+- 会话失效时停止旧批次，先查书架。仅在原任务仍有效、确定是正常暂停或超时且作品空闲时，才可重新交接并回读。已完成的任务不要自行重启。换书不能带上一本的参数。不同书可以并行。已核实的独立章节可以并行提交，同一章的改写依次核对版本，有前后依赖的章节先核实前章结果。
+
 ## 2. 在对话里切换模式
 
-直接按我在当前对话里的要求操作，不要让我回软件找创作模式开关。只收到指南或示例时不要启动写作。需要切换时，先调 leekwriter_read_project，确认书名，取 projectSession.leaseId 作为下文的 L。用 leekwriter_set_mode 传 mode 和 leaseId。核对返回的 mode、book 和 finalizationAccess，再简短告诉我已进入什么模式。若没有这个工具，请我更新 LeekWriter 并刷新 MCP 连接，不能假装切换成功。
+直接按我在当前对话里的要求操作，不要让我回软件找创作模式开关。只收到指南或示例时不要启动写作。需要切换时，先调 leekwriter_read_project，确认书名，取 projectSession.leaseId 作为下文的 L。用 leekwriter_set_mode 传 mode 和 leaseId。初次交接编辑器里的书用该书 projectId 和 leaseId，不带 sessionKey。已有写作会话时还要带 sessionKey。核对返回的 mode、book 和 finalizationAccess，再简短告诉我已进入什么模式。若没有这个工具，请我更新 LeekWriter 并刷新 MCP 连接，不能假装切换成功。
 
-- **讨论模式**。我说“只讨论”或“停止写作，先讨论”时，传 {"mode":"discussion","leaseId":"L"}。如果你在写作，先保存我已授权保存的内容，切换后会解锁。读取资料、指出问题、给出方案，不改作品。
+- **讨论模式**。我说“只讨论”或“停止写作，先讨论”时，传 {"mode":"discussion","leaseId":"L"}。如果我说停止，立即取消未提交的写入。切换后会解锁，书架上的书如需讨论可请我打开。读取资料、指出问题、给出方案，不改作品。
 - **协作模式**。我说“我们一起写”或只要求起草时，传 {"mode":"collaboration","leaseId":"L"}。可写候选和工作稿，不能定稿。如果我希望分步创作，可以先讨论设定和大纲，再打磨章节细纲与正文。每次只做到我要求的阶段。已有确认的内容直接沿用，别重做整套流程。
-- **许愿模式**。我说“开启许愿模式”时，传 {"mode":"wish","leaseId":"L"}。由你自行推演、打磨、自检，默认只写草稿，不自动定稿。大纲、全书细纲、每章细纲和每章正文各有 1–6 六份草稿。不给创作步骤设门槛，可直接写正文。我可以在「辅助」选定任一份，也可以另行明确授权你定稿。
+- **许愿模式**。我说“开启许愿模式”时，传 {"mode":"wish","leaseId":"L"}。由你自行推演、打磨、自检，默认用 leekwriter_save_draft 直接写入可编辑的章节正文，不自动定稿，不占用编号正文草稿。大纲、全书细纲、每章细纲和每章正文各有 1–6 六份草稿。不给创作步骤设门槛，可直接写正文。只有我要求另存备选正文时才写 draft/chapter:N。我可以在「辅助」选定任一份，也可以另行明确授权你定稿。
 - 我在对话中选中的方案可作为工作依据。软件中的候选、工作稿和定稿要分别标明。只有我授权定稿且软件返回成功、回读一致，才能报告已定稿。若要求只出方案或只存草稿，即使开了许愿模式也不要定稿。
 
 ### 新书和连载分别怎么开始
@@ -53,25 +62,28 @@ finalizedHistory 只节选最近几章定稿的结尾和笔记。workingHistory 
 
 ## 4. 写入前交接，按阶段保存
 
-只读无需锁。切换到协作或许愿模式时，leekwriter_set_mode 已完成交接，不要重复申请。兼容旧流程的 leekwriter_begin_writing 默认只开启协作，不能用它请求定稿。生成正文或写入前，核对返回的书名和 projectSession 与目标一致，成功后在同一连接重读要改的记录。交接失败时请我保存修改、关闭弹窗并结束占用任务。持锁期间每隔几分钟调 leekwriter_writing_heartbeat，空闲 10 分钟会解锁。换连接、锁失效或作品不符就停止写入，重新核对并交接。
+读取已打开的书无需交接。协作或许愿模式只需一次交接，兼容工具 leekwriter_begin_writing 仅在需要协作交接时用，首次也要传 leaseId。若作者正在修改，等待其保存并关闭弹窗。许愿默认空闲 60 分钟，协作默认 10 分钟。建书、打开、切换模式可传 idleMinutes（1–1440 分钟）。成功读写会自动续期，长时间推演时在期限前按需调用 leekwriter_writing_heartbeat。暂停或完成后不要继续发心跳。
 
+- **共享资料**。每本书按顺序维护。leekwriter_save_outline、leekwriter_save_character、leekwriter_save_plot_tree、leekwriter_save_thread、leekwriter_confirm_thread_event 和 leekwriter_set_image 都要带 expectedMetadataRevision。先取本书 leekwriter_read_project 返回的整数 metadataRevision，再读需要的记录并合并。保存或定稿后用返回的新 metadataRevision，缺失就重新查询。遇到 METADATA_REVISION_CONFLICT，重新取版本、读相关记录、比较并合并后再保存，不能只换版本号重试。
+- **已有章名或细纲**。用 leekwriter_read_chapter 查本章。调用 leekwriter_save_blueprint 或用 leekwriter_save_draft 同时改标题或细纲时，将 blueprint.revision 作为顶层 expectedBlueprintRevision。没有 blueprint 才省略。它与正文的 expectedRevision 分开核对。遇到细纲版本冲突，重读本章，保留已生效的修改。
+- **一并保存**。在新章用 leekwriter_save_draft 传 {"projectId":"本书ID","sessionKey":"本次会话值","chapterNumber":8,"title":"渡口","blueprint":{"purpose":"查账","keyEvents":"找到缺页"},"content":"本章完整正文"}。已有工作稿须另带 expectedRevision。章纲与正文一同成功或一同撤销。省略 blueprint 就保留原细纲。destination 为 manuscript 表示已写入正文，仍须回读核对。不要把同一段正文再存进编号草稿。
 - 设定用 leekwriter_save_outline，只传本次要改的字段。故事前提用 premise，世界规则用 worldbuilding，核心大纲用 coreOutline，全局要求用 globalGuidance。篇幅 lengthPreset 可用 long、medium、short、script 或 custom，章数和每章字数用 totalChapters、wordsPerChapter。
-- 大纲、细纲和正文候选先读对应分组，再用 leekwriter_save_creative_variant 传 kind、scopeKey、slot、title、content。优先选标题和内容都为空的槽位，保留已有方案。指定章的结构化细纲用 leekwriter_save_blueprint 写 chapterNumber、title、purpose、keyEvents、suspenseHook、notes，保留作者原有指导。细纲应交代场景目标、行动、阻力、结果和下章如何承接。许愿模式下，大纲全文优先写 outline/book，单章细纲写 blueprint/chapter:N，正文写 draft/chapter:N 或用 leekwriter_save_draft。许愿模式下，保存正文或有内容的结构化细纲时会返回 slot。仅改设定可能没有编号。指定槽位写入返回 variant.slot。读回 slots 核对原文，避免重复保存。改标题或内容前，必须把对应 slots[编号].revision 传给 expectedRevision，六份全满就保留六份并询问我打算改哪份。若还没有定稿，逐章回读已采用的草稿，记录选用的编号和暂定事实。
-- 正文保存前重读目标章。用 leekwriter_save_draft 写指定章的完整合并稿，改写已有工作稿必须传版本号。优先取 workingDraft.draftRevision，否则用 draft.draftRevision 作为 expectedRevision。续写也要保留原文，不只提交新增段落。仅在确实向全书末尾追加新章时用 leekwriter_add_chapter，标题不带章号，核对返回的 chapterNumber。已有细纲不要重复追加。版本冲突先重读比较，不能省略版本检查强行覆盖。读取可能优先返回定稿，无法确认工作稿时停止覆盖并说明。
+- 大纲、细纲和正文候选先读对应分组，再用 leekwriter_save_creative_variant 传 kind、scopeKey、slot、title、content。优先选标题和内容都为空的槽位，保留已有方案。指定章的结构化细纲用 leekwriter_save_blueprint 写 chapterNumber、title、purpose、keyEvents、suspenseHook、notes，保留作者原有指导。细纲应交代场景目标、行动、阻力、结果和下章如何承接。许愿模式下，大纲全文优先写 outline/book，单章细纲写 blueprint/chapter:N，正文用 leekwriter_save_draft。单独保存有内容的结构化细纲会返回 slot，合并保存看 blueprintSlot。仅改设定可能没有编号。指定槽位写入返回 variant.slot。读回 slots 核对原文，避免重复保存。改标题或内容前，必须把对应 slots[编号].revision 传给 expectedRevision，六份全满就保留六份并询问我打算改哪份。若还没有定稿，逐章回读已采用的草稿，记录选用的编号和暂定事实。
+- 正文保存前重读目标章。用 leekwriter_save_draft 写指定章的完整合并稿，改写已有工作稿必须传版本号。优先取 workingDraft.draftRevision，否则用 draft.draftRevision 作为 expectedRevision。续写也要保留原文，不只提交新增段落。仅在确实向全书末尾追加新章时用 leekwriter_add_chapter，传 expectedChapterNumber 指定预计追加的章号，标题不带章号。收到 APPEND_CONFLICT 先回读，避免重复追加。核对返回的 chapterNumber。已有细纲不要重复追加。版本冲突先重读比较，不能省略版本检查强行覆盖。读取可能优先返回定稿，无法确认工作稿时停止覆盖并说明。
 
 ## 5. 仅在我另外明确授权时定稿
 
-“许愿”“一键出书”“写到完结”本身均不授权定稿。只有我明确要求你代为定稿，才能先保存并回读编号草稿，再调用 leekwriter_set_mode 传 {"mode":"wish","leaseId":"L","allowFinalize":true}，仅定稿指定范围。定稿后仍保留来源草稿。
+“许愿”“一键出书”“写到完结”本身均不授权定稿。只有我明确要求你代为定稿，才能先保存并回读目标正文或大纲、细纲候选，再调用 leekwriter_set_mode 传 {"projectId":"本书ID","sessionKey":"本次会话值","mode":"wish","leaseId":"L","allowFinalize":true}，仅定稿指定范围。定稿后仍保留来源草稿。
 
-以 leekwriter_set_mode 返回的 lockId 和 finalizationAccess 为准。none 和 draftsOnly 都不能定稿，new 只可新增定稿，replace 还可替换已有定稿。只有我在对话中明确指定要替换的定稿时，才可传 {"mode":"wish","leaseId":"L","allowFinalize":true,"allowReplace":true}。不得把“改改看”视为允许替换。完成指定替换后，继续写新稿前切回不带 allowReplace 的许愿模式。
+以 leekwriter_set_mode 返回的 lockId 和 finalizationAccess 为准。none 和 draftsOnly 都不能定稿，new 只可新增定稿，replace 还可替换已有定稿。只有我在对话中明确指定要替换的定稿时，才可传 {"projectId":"本书ID","sessionKey":"本次会话值","mode":"wish","leaseId":"L","allowFinalize":true,"allowReplace":true}。不得把“改改看”视为允许替换。完成指定替换后，继续写新稿前切回不带 allowReplace 的许愿模式。
 
-在同一连接里可以直接切换模式，协作和许愿之间切换无需解锁。切回讨论、暂停、完成或超时后，写作权限结束。书架解锁后如需继续，请我重新打开目标书，再读新的 leaseId。不得使用旧授权操作另一本书。不要把前面示例中的 leaseId 当作 lockId。
+同一写作会话可以直接切换模式，协作和许愿之间切换无需解锁。切回讨论、暂停、完成或超时后，写作权限结束。书架解锁后按前面的续写规则处理。不得使用旧授权操作另一本书。不要把前面示例中的 leaseId 当作 lockId。
 
 调用 leekwriter_finalize，每次仅提交一个已保存且刚核对过的版本。以下定稿示例中 K、R 分别替换为本次 lockId 和目标稿件版本，章号和槽位也必须按任务调整。定稿工具不接收新正文。
 
-- 大纲若尚无候选，先用 leekwriter_save_creative_variant 保存。再用 leekwriter_read_creative_variants 核对内容与槽位。取 slots["2"].revision 作为 R，传 {"lockId":"K","kind":"outline","scopeKey":"book","slot":2,"expectedRevision":"R"}。仅修改核心大纲字段不能代替大纲定稿。
-- 第 8 章细纲用 {"lockId":"K","kind":"blueprint","scopeKey":"chapter:8","slot":2,"expectedRevision":"R"}。R 来自该章细纲的对应槽位。全书细纲用 book。若只有结构化细纲，先整理成完整候选保存，保留已有内容。
-- 正文工作稿若有新改动先用 leekwriter_save_draft 保存，再用 leekwriter_read_chapter 核对。取 workingDraft 或尚未定稿的 draft 的 draftRevision，传 {"lockId":"K","kind":"draft","scopeKey":"chapter:8","expectedRevision":"R"}。若选的是正文候选，另传 slot 并用对应候选的 revision。不要误把前一版定稿当成新工作稿。
+- 大纲若尚无候选，先用 leekwriter_save_creative_variant 保存。再用 leekwriter_read_creative_variants 核对内容与槽位。取 slots["2"].revision 作为 R，传 {"projectId":"本书ID","sessionKey":"本次会话值","lockId":"K","kind":"outline","scopeKey":"book","slot":2,"expectedRevision":"R"}。仅修改核心大纲字段不能代替大纲定稿。
+- 第 8 章细纲用 {"projectId":"本书ID","sessionKey":"本次会话值","lockId":"K","kind":"blueprint","scopeKey":"chapter:8","slot":2,"expectedRevision":"R"}。R 来自该章细纲的对应槽位。全书细纲用 book。若只有结构化细纲，先整理成完整候选保存，保留已有内容。
+- 正文工作稿若有新改动先用 leekwriter_save_draft 保存，再用 leekwriter_read_chapter 核对。取 workingDraft 或尚未定稿的 draft 的 draftRevision，传 {"projectId":"本书ID","sessionKey":"本次会话值","lockId":"K","kind":"draft","scopeKey":"chapter:8","expectedRevision":"R"}。若选的是正文候选，另传 slot 并用对应候选的 revision。不要误把前一版定稿当成新工作稿。
 - 只有我明确要求替换且返回 replace 权限时，才可另传 expectedFinalRevision。大纲或细纲取旧 finalization.revision，正文取 status 为 finalized 的旧 draft.draftRevision。版本冲突时重读并比较，保留作者修改。若响应中断先查结果，不能盲目重试。
 - 大纲和细纲回读 finalization.content，与所选候选逐字核对。正文回读 draft.status 为 finalized，核对内容及 draft.id 是否与定稿返回的 draftId 相同。只有正文定稿能作为下一章已发生的事实。报告本次实际定稿的范围和仍为候选或工作稿的部分。
 
@@ -81,4 +93,4 @@ finalizedHistory 只节选最近几章定稿的结尾和笔记。workingHistory 
 2. 正文定稿或我明确确认事实后，在授权范围内更新发生变化的档案。用 leekwriter_save_character 按 name 更新，例如 {"name":"林舟","currentState":{"location":"渡口","keyItems":"空匣","recentEvents":"在渡口发现账本失踪","updatedAtChapter":8}}。只传变化字段，保留仍持有的物品。改关系前确认双方已建档，relationships 会整组替换，合并原有关系后提交完整列表，每项含 target（对方正式姓名）和 relation。返修旧章不可覆盖较新的近况。
 3. 用 leekwriter_save_thread 维护计划，更新时带原 id、title、type、targetStartChapter、targetEndChapter 和 authorIntent。确有当前定稿证据再用 leekwriter_confirm_thread_event，传 planId、当前正文定稿的 draft.id 作为 draftId、不超过 240 字的原文 evidence 和 type（planted、progressing、resolved、abandoned）。先查已有事件防重复，不能用章号代替稿件 ID。放弃伏笔需有明确依据。更新剧情树先读后合并，用 leekwriter_save_plot_tree 写完整 snapshot，保留其他支线。tracks 中每条轨道写 title、startChapter、endChapter，events 中每条事件写 chapterNumber、summary 和 status。未发生的用 planned，只有回查定稿后才用 occurred。经授权新增可复用资料用 leekwriter_add_reference 传 title 和 content，注明出处，避免重复收录。
 4. 仅在我要求时用 leekwriter_set_image 换图。kind 为 cover 或 avatar，头像另传核实的 characterId。base64 传 JPEG、PNG 或 WebP 的纯编码，原图不超过 4 MiB、单边不超过 6000 像素且总像素不超过 2000 万。程序居中裁切为封面 800×1200 或头像 320×320。缺少可用图片时说明，不传路径或网址。
-5. 完成调 leekwriter_finish_writing，等待我审核、暂停或出错时调 leekwriter_pause_writing 释放自己持有的锁。解锁不会自动保存。需要时在重新打开目标书后用 leekwriter_open_view 定位。简报本次保存位置、候选或定稿状态、人物和伏笔变化、待确认事项及下一章起点。若有失败，明确哪些尚未保存。
+5. 完成调 leekwriter_finish_writing，等待我审核、暂停或出错时调 leekwriter_pause_writing 释放自己持有的锁。解锁不会自动保存。需要时在作者已打开目标书后用 leekwriter_open_view 定位。简报本次保存位置、候选或定稿状态、人物和伏笔变化、待确认事项及下一章起点。若有失败，明确哪些尚未保存。

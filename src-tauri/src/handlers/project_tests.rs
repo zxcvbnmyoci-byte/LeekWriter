@@ -609,7 +609,7 @@ fn single_book_roundtrip_with_agent_context_and_images() {
     let s = w.create();
     let root = PathBuf::from(s["projectPath"].as_str().unwrap());
     let agent = |name: &str, args: Value| {
-        crate::mcp::execute_mcp_tool_sync(&w.state, "writer", name, &args)
+        crate::mcp::execute_mcp_tool_sync(&w.state, "writer", name, &with_test_session(&w, args))
             .and_then(|(r, _)| r.map(|(v, _)| v))
     };
     assert!(agent("leekwriter_set_image", json!({}))
@@ -647,7 +647,9 @@ fn single_book_roundtrip_with_agent_context_and_images() {
         &[json!("volumeTitles"), json!({"1":"雨夜"}), s.clone()],
     )
     .unwrap();
-    w.state.inner.lock().unwrap().writing_lock = Some(crate::state::WritingLockState {
+    w.state.inner.lock().unwrap().writing_locks.push(crate::state::WritingLockState {
+                metadata_revision: 0,
+                session_key: "test-key".into(), idle_minutes: 10,
         id: "lock".into(),
         writer: "writer".into(),
         project_id: s["projectId"].as_str().unwrap().into(),
@@ -793,6 +795,15 @@ fn virtual_files_are_inside_the_book_and_cannot_overwrite_it() {
     assert!(!w.dir.join("prompts").exists());
 }
 
+fn with_test_session(w: &Workspace, mut args: Value) -> Value {
+    if let Some(lock) = w.state.inner.lock().unwrap().writing_locks.first() {
+        args["projectId"] = json!(lock.project_id);
+        args["sessionKey"] = json!(lock.session_key);
+        if args.get("mode").is_none() { args["expectedMetadataRevision"] = json!(lock.metadata_revision); }
+    }
+    args
+}
+
 mod agent_finalization {
     use super::*;
     use crate::state::{now_iso, FinalizationAccess, WritingLockState};
@@ -801,7 +812,9 @@ mod agent_finalization {
         let w = Workspace::new();
         let s = w.create();
         let path = PathBuf::from(s["projectPath"].as_str().unwrap());
-        w.state.inner.lock().unwrap().writing_lock = Some(WritingLockState {
+        w.state.inner.lock().unwrap().writing_locks.push(WritingLockState {
+                metadata_revision: 0,
+                session_key: "test-key".into(), idle_minutes: 10,
             id: "handoff".into(),
             writer: "agent".into(),
             project_id: s["projectId"].as_str().unwrap().into(),
@@ -819,7 +832,7 @@ mod agent_finalization {
         w
     }
     fn call(w: &Workspace, name: &str, args: Value) -> Result<Value, String> {
-        crate::mcp::execute_mcp_tool_sync(&w.state, "agent", &format!("leekwriter_{name}"), &args)
+        crate::mcp::execute_mcp_tool_sync(&w.state, "agent", &format!("leekwriter_{name}"), &with_test_session(w, args))
             .and_then(|(r, _)| r.map(|(v, _)| v))
     }
     fn candidate(w: &Workspace, kind: &str, scope: &str, text: &str) -> Value {
@@ -873,7 +886,7 @@ mod agent_finalization {
         assert_eq!(saved["threads"][0]["targetEndChapter"],9);
         assert_eq!(saved["threads"][0]["authorIntent"],"第九章才揭晓");
         assert!(call(&w,"save_thread",json!({"id":999,"title":"不存在"})).is_err());
-        w.state.inner.lock().unwrap().writing_lock.as_ref().unwrap().db.execute(
+        w.state.inner.lock().unwrap().writing_locks.first().unwrap().db.execute(
             "INSERT INTO narrative_thread_assignments(plan_id,chapter_number,kind,note) VALUES(?1,3,'advance','井旁脚印')",
             [plan.as_i64().unwrap()]).unwrap();
         let c=call(&w,"read_writing_context",json!({"chapterNumber":3})).unwrap();
@@ -911,7 +924,7 @@ mod agent_finalization {
         let author = call(&w,"save_character",json!({"name":"沈青","currentState":{"updatedAtChapter":223,"location":"未来城"}})).unwrap();
         {
             let state=w.state.inner.lock().unwrap();
-            let db=&state.writing_lock.as_ref().unwrap().db;
+            let db=&state.writing_locks.first().unwrap().db;
             db.execute("INSERT INTO character_aliases(character_id,name,source_key,valid_from) VALUES(?1,'阿竹','manual',1)",[author["characterId"].as_str().unwrap()]).unwrap();
             for ch in 1..=220 {
                 db_core::upsert_blueprint_one(db,&json!({"chapterNumber":ch,"title":format!("第{ch}章")})).unwrap();
@@ -945,12 +958,12 @@ mod agent_finalization {
             .inner
             .lock()
             .unwrap()
-            .writing_lock
-            .as_ref()
+            .writing_locks.first()
             .unwrap()
             .lease_id
             .clone();
         let change = |writer: &str, args: Value| {
+            let args = if writer == "agent" { with_test_session(&w, args) } else { args };
             Request::parse(&args)?.switch(&mut w.state.inner.lock().unwrap(), writer)
         };
         let wish = json!({"mode":"wish","leaseId":lease});
@@ -988,7 +1001,7 @@ mod agent_finalization {
             .unwrap_err()
             .contains("PERMISSION"));
         change("agent", json!({"mode":"discussion","leaseId":lease})).unwrap();
-        assert!(w.state.inner.lock().unwrap().writing_lock.is_none());
+        assert!(w.state.inner.lock().unwrap().writing_locks.is_empty());
         assert!(call(
             &w,
             "save_draft",
@@ -1096,7 +1109,7 @@ mod agent_finalization {
             .unwrap_err()
             .contains("STALE"));
         req["lockId"] = json!("handoff");
-        w.state.inner.lock().unwrap().writing_lock.as_ref().unwrap().db.execute_batch(
+        w.state.inner.lock().unwrap().writing_locks.first().unwrap().db.execute_batch(
             "CREATE TRIGGER fail_snapshot BEFORE INSERT ON creative_variant_finalizations BEGIN SELECT RAISE(ABORT,'snapshot failed'); END;"
         ).unwrap();
         assert!(call(&w, "finalize", req)
@@ -1201,7 +1214,7 @@ mod agent_finalization {
             &w.state,
             "reader",
             "leekwriter_read_chapter",
-            &json!({ "chapterNumber": 1 }),
+            &with_test_session(&w, json!({ "chapterNumber": 1 })),
         )
         .unwrap()
         .0
@@ -1226,7 +1239,7 @@ mod agent_finalization {
             &w2.state,
             "agent",
             "leekwriter_set_image",
-            &json!({ "kind": "cover", "base64": "not-valid-image" }),
+            &with_test_session(&w2, json!({ "kind": "cover", "base64": "not-valid-image" })),
         )
         .unwrap();
         assert!(img_res.is_err());
@@ -1234,7 +1247,7 @@ mod agent_finalization {
             &w2.state,
             "agent",
             "leekwriter_add_reference",
-            &json!({ "title": "", "content": "" }),
+            &with_test_session(&w2, json!({ "title": "", "content": "" })),
         )
         .unwrap();
         assert!(ref_res.is_err());
@@ -1330,7 +1343,9 @@ fn v192_audit_fixes_work() {
     let s = w.create();
     let root = PathBuf::from(s["projectPath"].as_str().unwrap());
     let db = open_existing_project_db(&root).unwrap();
-    w.state.inner.lock().unwrap().writing_lock = Some(crate::state::WritingLockState {
+    w.state.inner.lock().unwrap().writing_locks.push(crate::state::WritingLockState {
+                metadata_revision: 0,
+                session_key: "test-key".into(), idle_minutes: 10,
         id: "lock".into(),
         writer: "writer".into(),
         project_id: s["projectId"].as_str().unwrap().into(),
@@ -1346,6 +1361,7 @@ fn v192_audit_fixes_work() {
         db,
     });
     let exec = |agent: &str, name: &str, args: Value| {
+        let args = if agent == "writer" { with_test_session(&w, args) } else { args };
         crate::mcp::execute_mcp_tool_sync(&w.state, agent, name, &args).and_then(|(r, _)| r)
     };
 
@@ -1421,7 +1437,7 @@ fn v192_audit_fixes_work() {
         "BOOK_EXTRA_TOO_LARGE"
     );
     db_core::handle(&w.state, "db:book-extra-save", &[json!("introduction"), json!({ "content": "   \n\t  " }), s.clone()]).unwrap();
-    let (proj, _) = exec("reader", "leekwriter_read_project", json!({ "includeIntroduction": true }))
+    let (proj, _) = exec("reader", "leekwriter_read_project", json!({ "editor":true, "includeIntroduction": true }))
         .unwrap();
     assert_eq!(proj["hasIntroduction"], false);
     assert!(proj["introduction"].is_null());

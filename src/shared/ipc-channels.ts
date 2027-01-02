@@ -1447,7 +1447,7 @@ export interface LeekWriterMcpState {
 interface LeekWriterMcpChannels {
   'leekwriter-mcp:config': { args: []; return: string }
   'leekwriter-mcp:activity': { args: []; return: WritingActivity[] }
-  'leekwriter-mcp:lock': { args: []; return: WritingLock | null }
+  'leekwriter-mcp:lock': { args: []; return: WritingLock[] }
   'leekwriter-mcp:ack': { args: [id: string, accepted: boolean]; return: void }
   'leekwriter-mcp:pause': { args: [id: string]; return: boolean }
   'leekwriter-mcp:get-state': { args: []; return: LeekWriterMcpState }

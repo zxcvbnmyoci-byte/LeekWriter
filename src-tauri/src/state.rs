@@ -74,6 +74,8 @@ pub struct RecentProject {
     pub project_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub preview_capability_id: Option<String>,
+    #[serde(default)]
+    pub author_stopped: bool,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -87,6 +89,10 @@ pub enum FinalizationAccess {
 }
 
 pub struct WritingLockState {
+    // A per-handoff capability. Never expose it to the shelf, lists or activity log.
+    pub session_key: String,
+    pub metadata_revision: u64,
+    pub idle_minutes: i64,
     pub finalization_access: FinalizationAccess,
     pub id: String,
     pub writer: String,
@@ -178,7 +184,8 @@ pub struct AppInner {
     pub mcp_starting: bool,
     pub mcp_error: Option<String>,
     pub mcp_server: Option<McpServerHandle>,
-    pub writing_lock: Option<WritingLockState>,
+    pub writing_locks: Vec<WritingLockState>,
+    pub stopped_books: std::collections::HashSet<String>,
     pub writing_activity: VecDeque<WritingActivity>,
     pub cloud_accounts: HashMap<String, CloudAccountRecord>,
     pub cloud_bindings: HashMap<String, CloudBindingRecord>,
@@ -201,7 +208,7 @@ impl AppInner {
     pub fn insert_preview_cap(&mut self, cap_id: String, path: PathBuf) {
         self.preview_caps.insert(cap_id.clone(), path);
         self.preview_cap_order.push_back(cap_id);
-        while self.preview_cap_order.len() > MAX_PREVIEW_CAPS {
+        while self.preview_cap_order.len() > MAX_PREVIEW_CAPS.max(self.recent_projects.len()) {
             if let Some(old_id) = self.preview_cap_order.pop_front() {
                 self.preview_caps.remove(&old_id);
             }
@@ -236,6 +243,11 @@ impl AppState {
                     .collect()
             })
             .unwrap_or_default();
+
+        let stopped_books = recent_projects.iter()
+            .filter(|r| r.author_stopped)
+            .filter_map(|r| r.project_id.clone())
+            .collect();
 
         let cloud_accounts_path = app_data_dir.join("cloud-accounts.json");
         let mut cloud_accounts: HashMap<String, CloudAccountRecord> =
@@ -288,7 +300,8 @@ impl AppState {
                 mcp_starting: false,
                 mcp_error: None,
                 mcp_server: None,
-                writing_lock: None,
+                writing_locks: Vec::new(),
+                stopped_books,
                 writing_activity: VecDeque::with_capacity(64),
                 cloud_accounts,
                 cloud_bindings,

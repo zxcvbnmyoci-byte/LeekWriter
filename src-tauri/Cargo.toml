@@ -1,6 +1,6 @@
 [package]
 name = "leekwriter"
-version = "1.11.1"
+version = "1.12.2"
 description = "LeekWriter - a local-first production workspace for long-form fiction (Tauri 2 + Rust)"
 authors = ["LeekWriter Maintainers"]
 edition = "2021"

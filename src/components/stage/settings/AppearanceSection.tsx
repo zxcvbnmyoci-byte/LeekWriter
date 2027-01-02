@@ -104,7 +104,7 @@ export default function AppearanceSection() {
       <Row htmlFor={writingFontId} title={text('写作字体', 'Writing font')} desc={text('正文编辑区使用的字体。', 'Used in the manuscript editor.')}
         control={<FontSelect id={writingFontId} value={writingFont} onChange={setWritingFont} />}>
         <p className="stage-set-font-sample" style={{ fontFamily: writingFontFamily }}>
-          {text('雨从傍晚开始就没有停过。林岚站在空荡的站台上。', 'The rain had not stopped since dusk. Lin Lan stood on the empty platform.')}
+          {text('天才是 1% 的灵感加上 99% 的 tokens。', 'Genius is 1% inspiration and 99% tokens.')}
         </p>
       </Row>
       <Row

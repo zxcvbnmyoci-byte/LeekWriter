@@ -15,6 +15,7 @@ const ERROR_COPY: Record<NonNullable<LeekWriterMcpState['error']>, readonly [str
 
 const ACTIONS: Record<string, readonly [string, string]> = {
   discussion: ['讨论模式', 'Discussion'], collaboration: ['协作模式', 'Collaboration'], wish: ['许愿模式', 'Wish mode'],
+  open_book: ['接手续写', 'Resume book'],
   set_mode: ['切换模式', 'Switch mode'],
   started: ['开始写作', 'Writing started'], paused: ['已暂停', 'Paused'], finished: ['已完成', 'Finished'],
   timeout: ['超时解锁', 'Idle timeout'], disabled: ['服务关闭', 'Service stopped'],
@@ -170,8 +171,8 @@ export default function LeekWriterMcpSection() {
         <p className="stage-mcp-lock">
           <LockKeyhole size={14} aria-hidden />
           <span>{text(
-            'Agent 写作期间，当前作品暂时锁定，你仍可编辑其他作品。暂停、完成或连续 10 分钟无操作时，作品自动解锁。',
-            'While the Agent writes, this book is locked. You can edit other books. Pausing, finishing or 10 minutes of inactivity unlocks it automatically.',
+            '书架上的「AI 正在写作」提醒你暂时别改这本书。点「停止并解锁」，AI 就不能继续写入这本书。其他作品不受影响。',
+            '“AI writing” on the cover reminds you to hold off editing. “Stop & unlock” ends AI writes to that book. Other books are unaffected.',
           )}</span>
         </p>
       </div>

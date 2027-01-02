@@ -176,8 +176,9 @@ function DraftChapter({ tab, filePath, projectKey }: { tab: EditorTab; filePath:
   const title = blueprint?.title || draft.meta?.chapterTitle || ''
   const units = charCount.toLocaleString(locale)
   const versionLabel = !draft.meta ? text('读取中…', 'Loading…')
-    : (stage === 'final' || activeDraftSlot === 'final')
+    : stage === 'final'
       ? text(`正文定稿 · ${units} 字`, `Final · ${units} ${pluralEn(charCount, 'word')}`)
+      : activeDraftSlot === 'final' ? text(`正文 · ${units} 字`, `Manuscript · ${units} ${pluralEn(charCount, 'word')}`)
       : text(`草稿 ${activeDraftSlot} · ${units} 字`, `Draft ${activeDraftSlot} · ${units} ${pluralEn(charCount, 'word')}`)
   const editable = !draft.isReadonly && !draft.isChapterBusy
   const hasFinal = useDraftStore(s => chapterNumber !== undefined && s.draftsByChapter[chapterNumber]?.some(d => d.status === 'finalized'))
@@ -242,6 +243,7 @@ function DraftChapter({ tab, filePath, projectKey }: { tab: EditorTab; filePath:
             <div className="stage-ch-prose wa-prose-wrap" style={proseStyle} data-readonly={!editable || undefined}>
               {chapterNumber !== undefined && (
                 <DraftVariantsBar
+                  draftId={draft.meta?.id}
                   chapterNumber={chapterNumber}
                   projectKey={projectKey}
                   editable={editable && !switching && !covered}

@@ -471,7 +471,9 @@ mod tests {
             let mut inner = state.inner.lock().unwrap();
             let old_ts = (chrono::Utc::now() - chrono::Duration::minutes(11)).to_rfc3339();
             let lock_db = open_or_init_project_db(&dir).unwrap();
-            inner.writing_lock = Some(crate::state::WritingLockState {
+            inner.writing_locks.push(crate::state::WritingLockState {
+                metadata_revision: 0,
+                session_key: "test-key".into(), idle_minutes: 10,
                 id: "lock-1".into(),
                 writer: "agent-a".into(),
                 project_id: "proj-1".into(),
@@ -487,7 +489,7 @@ mod tests {
                 db: lock_db,
             });
             assert!(crate::mcp::expire_stale_writing_lock_in_memory(&mut inner, chrono::Utc::now()));
-            assert!(inner.writing_lock.is_none());
+            assert!(inner.writing_locks.is_empty());
         }
 
         // Release DB handle before removing dir
@@ -612,7 +614,9 @@ mod tests {
         {
             let mut inner = state.inner.lock().unwrap();
             let dedicated = open_or_init_project_db(&dir).unwrap();
-            inner.writing_lock = Some(crate::state::WritingLockState {
+            inner.writing_locks.push(crate::state::WritingLockState {
+                metadata_revision: 0,
+                session_key: "test-key".into(), idle_minutes: 10,
                 id: "lock-a".into(),
                 writer: "agent-1".into(),
                 project_id: "proj-a".into(),
@@ -646,7 +650,7 @@ mod tests {
             &state,
             "agent-1",
             "leekwriter_save_draft",
-            &json!({ "chapterNumber": 2, "content": "AI 锁书期间写入的第二章。" }),
+            &json!({"sessionKey":"test-key","projectId":"proj-a", "chapterNumber": 2, "content": "AI 锁书期间写入的第二章。" }),
         )
         .unwrap();
         let (saved_val, _) = saved_res.unwrap();
@@ -657,7 +661,7 @@ mod tests {
             &state,
             "agent-1",
             "leekwriter_save_draft",
-            &json!({ "chapterNumber": 2, "content": "冲突覆盖", "expectedRevision": "wrong-rev" }),
+            &json!({"sessionKey":"test-key","projectId":"proj-a", "chapterNumber": 2, "content": "冲突覆盖", "expectedRevision": "wrong-rev" }),
         )
         .unwrap();
         assert!(bad_rev.is_err());
@@ -667,7 +671,7 @@ mod tests {
             &state,
             "agent-1",
             "leekwriter_save_draft",
-            &json!({ "chapterNumber": 2, "content": "AI 更新后的第二章。", "expectedRevision": rev1 }),
+            &json!({"sessionKey":"test-key","projectId":"proj-a", "chapterNumber": 2, "content": "AI 更新后的第二章。", "expectedRevision": rev1 }),
         )
         .unwrap();
         assert!(ok_rev.is_ok());
@@ -679,7 +683,7 @@ mod tests {
         assert!(!empty_dir.join(".ai-novel").exists());
         let _ = std::fs::remove_dir_all(empty_dir);
 
-        state.inner.lock().unwrap().writing_lock = None;
+        state.inner.lock().unwrap().writing_locks.clear();
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -786,6 +790,7 @@ mod tests {
                 updated_at: crate::state::now_iso(),
                 project_id: Some("proj-sec".into()),
                 preview_capability_id: None,
+                author_stopped: false,
             });
         }
         let recents_1 = crate::handlers::project::handle(None, &state, "project:recent-list", &[]).unwrap();
@@ -798,7 +803,9 @@ mod tests {
         {
             let mut inner = state.inner.lock().unwrap();
             let lock_db = open_or_init_project_db(&dir).unwrap();
-            inner.writing_lock = Some(crate::state::WritingLockState {
+            inner.writing_locks.push(crate::state::WritingLockState {
+                metadata_revision: 0,
+                session_key: "test-key".into(), idle_minutes: 10,
                 id: "lock-sec".into(),
                 writer: "agent-sec".into(),
                 project_id: "proj-sec".into(),
@@ -828,7 +835,7 @@ mod tests {
         // 6. MCP leekwriter_save_draft validates expectedRevision against finalized chapter without mutating title
         {
             let inner = state.inner.lock().unwrap();
-            let db = &inner.writing_lock.as_ref().unwrap().db;
+            let db = &inner.writing_locks.first().unwrap().db;
             upsert_blueprint_one(db, &json!({ "chapterNumber": 1, "title": "原标题" })).unwrap();
             let d1 = create_draft_record(db, 1, "write", "定稿正文").unwrap();
             db.execute("UPDATE drafts_all SET status = 'finalized' WHERE id = ?1", [d1])
@@ -838,17 +845,18 @@ mod tests {
             &state,
             "agent-sec",
             "leekwriter_read_chapter",
-            &json!({ "chapterNumber": 1 }),
+            &json!({"sessionKey":"test-key","projectId":"proj-sec", "chapterNumber": 1 }),
         )
         .unwrap();
         let (ch_val, _) = read_res.unwrap();
+        let plan_rev = ch_val["blueprint"]["revision"].clone();
         let fin_rev = ch_val["draft"]["draftRevision"].as_str().unwrap().to_string();
 
         let (bad_save, _) = crate::mcp::execute_mcp_tool_sync(
             &state,
             "agent-sec",
             "leekwriter_save_draft",
-            &json!({
+            &json!({"sessionKey":"test-key","projectId":"proj-sec",
                 "chapterNumber": 1,
                 "title": "被错误篡改的标题",
                 "content": "冲突内容",
@@ -859,7 +867,7 @@ mod tests {
         assert!(bad_save.is_err());
         {
             let inner = state.inner.lock().unwrap();
-            let db = &inner.writing_lock.as_ref().unwrap().db;
+            let db = &inner.writing_locks.first().unwrap().db;
             let title: String = db
                 .query_row("SELECT title FROM blueprints WHERE chapter_number = 1", [], |r| r.get(0))
                 .unwrap();
@@ -870,9 +878,10 @@ mod tests {
             &state,
             "agent-sec",
             "leekwriter_save_draft",
-            &json!({
+            &json!({"sessionKey":"test-key","projectId":"proj-sec",
                 "chapterNumber": 1,
                 "title": "修订标题",
+                "expectedBlueprintRevision": plan_rev,
                 "content": "基于定稿的修订正文",
                 "expectedRevision": fin_rev
             }),
@@ -906,7 +915,7 @@ mod tests {
         assert!(new_home.join("recent-projects.json").is_file());
         assert!(legacy_home.join("config.json").is_file());
 
-        state.inner.lock().unwrap().writing_lock = None;
+        state.inner.lock().unwrap().writing_locks.clear();
         state.inner.lock().unwrap().open_project = None;
         let _ = std::fs::remove_dir_all(&dir);
         let _ = std::fs::remove_dir_all(&ungranted_dir);

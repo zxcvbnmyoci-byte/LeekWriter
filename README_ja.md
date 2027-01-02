@@ -22,14 +22,14 @@
 
 ## ダウンロード
 
-1.11.1 の Mac 用イメージは `LeekWriter-mac-arm64-1.11.1.dmg` です。更新前に作品をバックアップしてください。1.9.2 では新形式の作品を開けません。
+1.12.2 の Mac 用イメージは `LeekWriter-mac-arm64-1.12.2.dmg` です。更新前に作品をバックアップしてください。1.9.2 では新形式の作品を開けません。
 
-- **macOS (Apple Silicon)**：[Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) で公開後、`LeekWriter-mac-arm64-1.11.1.dmg` をダウンロードできます（ad-hoc 署名版）。
-- **Windows x64**：[Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) で公開後、インストーラー版 `LeekWriter_1.11.1_x64-setup.exe` またはポータブル版 `LeekWriter_1.11.1_x64-portable.exe` をダウンロードできます。
+- **macOS (Apple Silicon)**：[Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) で公開後、`LeekWriter-mac-arm64-1.12.2.dmg` をダウンロードできます（ad-hoc 署名版）。
+- **Windows x64**：[Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) で公開後、インストーラー版 `LeekWriter_1.12.2_x64-setup.exe` またはポータブル版 `LeekWriter_1.12.2_x64-portable.exe` をダウンロードできます。
 
 ## Agent の接続
 
-設定の「Agent MCP」を有効にし、設定テキストをコピーしてご利用の Agent チャットに貼り付けてください。AI 執筆中は対象の作品のみロックされ、他の作品を開くことができます。
+設定の「Agent MCP」を有効にし、設定テキストをコピーしてご利用の Agent チャットに貼り付けてください。複数の作品を同時に執筆できます。表紙のボタンで作品ごとに AI の執筆を停止できます。
 
 ## ローカルビルド
 

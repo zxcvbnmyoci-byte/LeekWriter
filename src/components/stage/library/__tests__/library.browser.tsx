@@ -433,34 +433,40 @@ it.each([
   }
   try {
     const request = { id: 'handoff', path: target.path, name: target.name, preparing: true }
-    await receiveWriting(request)
+    await receiveWriting([request])
     expect(closeProject).toHaveBeenCalledTimes(accepted ? 1 : 0)
     expect(invoke).toHaveBeenCalledWith('leekwriter-mcp:ack', request.id, accepted)
     if (accepted) {
-      await receiveWriting({ ...request, preparing: false })
-      expect(useWriting.getState().lock?.preparing).toBe(false)
+      await receiveWriting([{ ...request, preparing: false }])
+      expect(useWriting.getState().locks[0]?.preparing).toBe(false)
       expect(closeProject).toHaveBeenCalledTimes(1)
     }
-    await receiveWriting(null)
-    expect(useWriting.getState().lock).toBeNull()
+    await receiveWriting([])
+    expect(useWriting.getState().locks).toHaveLength(0)
   } finally {
     marker.remove()
-    useWriting.setState({ lock: null })
+    useWriting.setState({ locks: [] })
   }
 })
 
-it('交接时隐藏被锁定的作品，其他作品可预览，释放后恢复书架', async () => {
+it('交接时每本书的封面中央都显示独立解锁按钮', async () => {
   const { useWriting } = await import('../../../../services/agent-writing')
   useProjectStore.setState({ recentProjects: [LIGHTHOUSE, ISLAND] })
-  useWriting.setState({ lock: { id: 'task', path: LIGHTHOUSE.path, name: LIGHTHOUSE.name, preparing: false } })
+  const locks = [LIGHTHOUSE, ISLAND].map((book, i) => ({ id: String(i), path: book.path, name: book.name, preparing: false }))
+  useWriting.setState({ locks })
   try {
     await mount()
-    expect(button('预览《灯塔》')).toBeUndefined()
-    await click(button('预览《雾岛》'))
-    expect(invoke).toHaveBeenCalledWith('project:peek-overview', 'cap-island')
-    await act(async () => useWriting.setState({ lock: null }))
+    expect(host!.querySelectorAll('.agent-ribbon')).toHaveLength(2)
+    const face = host!.querySelector('.stage-book-face')!.getBoundingClientRect()
+    const badge = host!.querySelector('.agent-ribbon')!.getBoundingClientRect()
+    expect(Math.abs(face.left + face.right - badge.left - badge.right)).toBeLessThan(2)
+    expect(Math.abs(face.top + face.bottom - badge.top - badge.bottom)).toBeLessThan(2)
+    await click(button('停止 AI 写作并解锁《灯塔》'))
+    expect(invoke).toHaveBeenCalledWith('leekwriter-mcp:pause', '0')
+    await act(async () => useWriting.setState({ locks: [locks[1]] }))
+    expect(button('停止 AI 写作并解锁《雾岛》')).toBeTruthy()
     expect(button('预览《灯塔》')).toBeTruthy()
-  } finally { useWriting.setState({ lock: null }) }
+  } finally { useWriting.setState({ locks: [] }) }
 })
 
 it('本地书房在浅色和深色主题下保持可读', async () => {

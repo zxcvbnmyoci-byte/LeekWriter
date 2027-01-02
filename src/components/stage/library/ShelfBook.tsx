@@ -1,3 +1,4 @@
+import { AgentRibbon } from '../AgentRibbon'
 import InkLandscape from './InkLandscape'
 import { MoreHorizontal } from 'lucide-react'
 import { useLocaleStore } from '../../../stores/locale-store'
@@ -24,13 +25,14 @@ export default function ShelfBook({ book, selected, kicker, figure, caption, men
   const text = useLocaleStore(s => s.text)
   return (
     <li className="stage-book" data-tone={coverTone(book.name)} data-selected={selected || undefined}>
+      <div className="stage-book-face">
       <button
         type="button"
         className="stage-book-cover"
         aria-label={text(`预览《${book.name}》`, `Preview “${book.name}”`)}
         aria-pressed={selected}
         onClick={onSelect}
-        onDoubleClick={onOpen}
+        onDoubleClick={book.lock ? undefined : onOpen}
       >
         {book.coverJpeg ? <img className="stage-book-art" alt="" src={'data:image/jpeg;base64,' + book.coverJpeg} /> : <>
         <InkLandscape cover={coverTone(book.name)} />
@@ -39,17 +41,19 @@ export default function ShelfBook({ book, selected, kicker, figure, caption, men
         {figure && <span className="stage-book-figure pi-num">{figure}</span>}
         </>}
       </button>
+      {book.lock && <AgentRibbon lock={book.lock} />}
+      </div>
       <div className="stage-book-foot">
         <div className="stage-book-caption">
           <span className="stage-book-name">{book.name}</span>
           <span className="stage-book-meta">{caption}</span>
         </div>
-        <Menu
+        {!book.lock && <Menu
           label={text(`《${book.name}》更多操作`, `More for “${book.name}”`)}
           icon={<MoreHorizontal size={16} aria-hidden="true" />}
           align="end"
           groups={menu}
-        />
+        />}
       </div>
     </li>
   )

@@ -446,6 +446,20 @@ describe('单章视图的主按钮随五种状态变化', () => {
     expect(sheet.getByText('复验：未解决').elements()).toHaveLength(1)
   })
 
+  it('许愿正文直接显示在正文区，打开章节不会复制到草稿一', async () => {
+    const draft = backend.addDraft({ status: 'draft' })
+    const invoke = backend.invoke.getMockImplementation()!
+    backend.invoke.mockImplementation(async (channel, ...args) => {
+      if (channel === 'db:creative-variants-get') return { mainDraftId: draft.id, slots: {}, finalization: null }
+      return invoke(channel, ...args)
+    })
+    await mount()
+    await openDraft(draft.id)
+    await expect.element(page.getByRole('tab', { name: /^正文/u, selected: true })).toBeVisible()
+    expect(activeTab()?.content).toBe(ORIGINAL)
+    expect(backend.invoke.mock.calls.some(([channel]) => channel === 'db:creative-variant-save')).toBe(false)
+  })
+
   it('辅助面板将第六份正文直接提交给当前章定稿流程', async () => {
     const originalDrawer = useWriterAssistantStore.getState()
     const invoke = backend.invoke.getMockImplementation()!

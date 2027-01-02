@@ -27,6 +27,7 @@ export interface CreativeVariantFinalization {
 }
 
 export interface CreativeVariantGroup {
+  mainDraftId?: number | null
   kind: CreativeVariantKind
   scopeKey: string
   slots: Record<CreativeVariantSlot, CreativeVariantEntry>

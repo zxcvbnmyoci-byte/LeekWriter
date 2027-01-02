@@ -1,7 +1,7 @@
 import { ipc } from '../../services/ipc-client'
 import { captureProjectSession } from '../project-session-gate'
 import { useWriting } from '../../services/agent-writing'
-import { AgentRibbon } from './AgentRibbon'
+import { sameProjectPathKey } from '../../shared/project-session-context'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useProjectStore } from '../../stores/project-store'
 import { useLayoutStore } from '../../stores/layout-store'
@@ -118,7 +118,7 @@ export default function StageShell({ theme }: { theme: Theme }) {
 
   const toggleFocus = useCallback(() => useStageStore.setState(state => ({ focus: !state.focus, palette: null })), [])
 
-  const lockedPath = useWriting(s => s.lock?.path)
+  const locks = useWriting(s => s.locks)
   const [importWork, setImportWork] = useState<string | null>(null)
   const started = view.chapters.some(ch => ch.phase !== 'todo')
   useEffect(() => {
@@ -167,7 +167,7 @@ export default function StageShell({ theme }: { theme: Theme }) {
       paletteItem('reference', { id: 'resource-knowledge', label: text(...RESOURCE_NAMES.knowledge),
         run: () => navigate({ kind: 'resource', page: 'knowledge' }) }),
     ] : []
-    const books = recentProjects.filter(book => book.path !== lockedPath).map(project => paletteItem('action', {
+    const books = recentProjects.filter(book => !locks.some(lock => sameProjectPathKey(book.path, lock.path))).map(project => paletteItem('action', {
       id: `book-${project.path}`, label: text(`打开《${project.name}》`, `Open “${project.name}”`), keywords: project.name,
       run: () => leaveSettingsThen(() => void useProjectStore.getState().openProject(project.path)),
     }))
@@ -189,7 +189,7 @@ export default function StageShell({ theme }: { theme: Theme }) {
       paletteItem('action', { id: 'settings', label: text('设置', 'Settings'), run: () => navigate({ kind: 'settings', section: 'appearance' }) }),
     ]
     return [...go, ...chapters, ...references, ...actions, ...(library ? books : [])]
-  }, [view.stages, view.chapters, hasProject, library, text, toggleFocus, recentProjects, lockedPath, canImport])
+  }, [view.stages, view.chapters, hasProject, library, text, toggleFocus, recentProjects, locks, canImport])
 
   const settingsName = SETTINGS_PAGES.find(page => page.id === settingsPageFor(settingsSection))?.name
   const crumbs = settingsOpen && settingsName ? [text('设置', 'Settings'), text(...settingsName)] : crumbsFor(view, library, activeName, text)
@@ -215,7 +215,6 @@ export default function StageShell({ theme }: { theme: Theme }) {
         workMenu={workMenu}
         onToggleFocus={toggleFocus}
       />
-      <AgentRibbon />
       <div className="stage-frame">
         {!library && !focus && (
           <StageSpine

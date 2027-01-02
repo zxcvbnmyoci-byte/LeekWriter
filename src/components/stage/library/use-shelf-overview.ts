@@ -1,3 +1,4 @@
+import type { WritingLock } from '../../../shared/ipc-channels'
 import { useWriting } from '../../../services/agent-writing'
 import { useEffect, useRef, useState } from 'react'
 
@@ -11,6 +12,7 @@ import { confirmRemoveRecentProject } from '../../project-delete-action'
 export type ShelfOverview = { state: 'loading' | 'empty' } | ProjectOverview
 
 export interface ShelfBook {
+  lock?: WritingLock
   coverJpeg?: string | null
   id: string
   name: string
@@ -30,8 +32,12 @@ const EMPTY_OVERVIEW: ShelfOverview = { state: 'empty' }
  */
 export function useShelfOverview() {
   const currentProject = useProjectStore(state => state.currentProject)
-  const locked = useWriting(state => state.lock?.path)
-  const recentProjects = useProjectStore(state => state.recentProjects).filter(book => !locked || !sameProjectPathKey(book.path, locked))
+  const locks = useWriting(state => state.locks)
+  const recents = useProjectStore(state => state.recentProjects)
+  // A newly created book may still be loading or outside the recent list.
+  const recentProjects: typeof recents = recents.concat(locks
+    .filter(lock => !recents.some(book => sameProjectPathKey(book.path, lock.path)))
+    .map(lock => ({ name: lock.name, path: lock.path, updatedAt: '' })))
   const currentKey = currentProject
     ? `${currentProject.id}\0${currentProject.path}\0${currentProject.sessionLease ?? ''}`
     : ''
@@ -116,6 +122,7 @@ export function useShelfOverview() {
     selectedId: activeSelection?.itemId ?? null,
     clearSelection: () => setSelection(null),
     recentProjects: recentProjects.map((project): ShelfBook => ({
+      lock: locks.find(lock => sameProjectPathKey(project.path, lock.path)),
       coverJpeg: project.coverJpeg,
       id: project.previewCapabilityId ?? project.path,
       name: project.name,

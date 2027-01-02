@@ -1,5 +1,5 @@
 import CopyAgentGuide from '../CopyAgentGuide'
-import { useWriting } from '../../../services/agent-writing'
+import { stopWriting } from '../../../services/agent-writing'
 import InkLandscape from './InkLandscape'
 import { useMemo, useState } from 'react'
 import { Feather, FolderOpen, Plus } from 'lucide-react'
@@ -67,14 +67,13 @@ function LegacyImportNotice() {
 /** 第一次打开：书架是空的，唯一的主操作是新建作品。 */
 function EmptyLibrary() {
   const text = useLocaleStore(s => s.text)
-  const writing = useWriting(s => s.lock)
   const legacyImportBusy = useProjectStore(s => s.legacyImportBusy)
   return (
     <div className="stage-library-empty">
       <InkLandscape />
       <p className="stage-eyebrow">{text('作家工作台 · 我的作品', 'Writer Studio · My Books')}</p>
-      <h1 className="stage-library-title">{writing ? text('换一部作品，接着写', 'Work on another book') : text('开始你的第一部作品', 'Start your first book')}</h1>
-      <p className="stage-library-lede">{writing ? text('暂停 Agent 或等待写作完成，作品就会回到书架。', 'Pause or finish the writing session to return the book to your shelf.') : text('新建作品，从第一段开始。已有原稿？在新作品里先导入 TXT，再接着写。', 'Start a book here, or import an existing manuscript before you write your first chapter.')}</p>
+      <h1 className="stage-library-title">{text('开始你的第一部作品', 'Start your first book')}</h1>
+      <p className="stage-library-lede">{text('新建作品，从第一段开始。已有原稿？在新作品里先导入 TXT，再接着写。', 'Start a book here, or import an existing manuscript before you write your first chapter.')}</p>
       <Button variant="primary" size="lg" onClick={() => useLayoutStore.getState().openNewProject()}>{text('新建作品', 'New book')}</Button>
       <div className="stage-library-alt">
         <Button variant="text" size="sm" onClick={() => void openProjectFolder()}>{text('打开作品', 'Open a book')}</Button>
@@ -141,7 +140,9 @@ export default function StageLibrary() {
           meta={text(`上次打开 · ${shelfTime(selectedBook.updatedAt, now, text)}`, `Last opened · ${shelfTime(selectedBook.updatedAt, now, text)}`)}
           overview={shelf.overview}
           bars={shelf.overview.state === 'ready' ? barsFromOverview(shelf.overview, text) : null}
-          primary={{ label: text(`打开《${selectedBook.name}》`, `Open “${selectedBook.name}”`), onClick: selectedBook.onOpen }}
+          primary={selectedBook.lock
+            ? { label: text('停止 AI 写作并解锁', 'Stop AI and unlock'), onClick: () => void stopWriting(selectedBook.lock!) }
+            : { label: text(`打开《${selectedBook.name}》`, `Open “${selectedBook.name}”`), onClick: selectedBook.onOpen }}
           secondary={currentProject && (
             <Button variant="text" size="sm" className="stage-ov-back" onClick={shelf.clearSelection}>
               {text(`回到《${currentProject.name}》`, `Back to “${currentProject.name}”`)}

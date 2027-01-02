@@ -11,6 +11,17 @@ pub(super) fn ensure_chapter(db: &Connection, ch: i64) -> Result<(), String> {
     Ok(())
 }
 
+// Keep the editor on the manuscript tab even after closing and reopening the book.
+pub(super) fn mark_manuscript(db: &Connection, ch: i64, draft_id: i64) -> Result<(), String> {
+    db.execute(
+        "INSERT INTO book_extras(key,data) VALUES(?1,?2)
+         ON CONFLICT(key) DO UPDATE SET data=excluded.data",
+        params![format!("manuscript:chapter:{ch}"), draft_id.to_string()],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 // Save generated text in the same transaction as its working copy. Repeated
 // requests are idempotent. A full group requires an explicit revision to edit.
 pub(super) fn store(
@@ -91,7 +102,8 @@ pub(super) fn save(db: &Connection, args: &Value, wish: bool) -> Result<Value, S
         ensure_chapter(&tx, ch)?;
         if kind == "draft" && finalize::draft(&tx, ch, true)?.is_none() {
             if let Some(working) = finalize::draft(&tx, ch, false)? {
-                if working["content"] == old["content"]
+                if group["mainDraftId"] != working["id"]
+                    && working["content"] == old["content"]
                     && (!old["content"].as_str().unwrap_or("").is_empty()
                         || (1..=6).all(|i| group["slots"][i.to_string()]["content"] == ""))
                 {

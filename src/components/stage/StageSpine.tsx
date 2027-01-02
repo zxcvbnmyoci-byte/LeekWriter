@@ -463,8 +463,8 @@ export default function StageSpine({
             </p>
             <p className="wa-outline-guide-tip">
               {text(
-                '也可以直接对 Agent 说「开启许愿模式，从零写一本书」。设定和大纲都可留空。作品先存为草稿，每组最多六份，可在「辅助」里一键定稿。',
-                'Ask your Agent to start a book in Wish mode. Planning is optional. Choose from six drafts in Assist to finalize.',
+                '也可以直接对 Agent 说「开启许愿模式，从零写一本书」。设定和大纲都可留空。章节直接写入正文，满意后再定稿。还可以让 Agent 同时写多本书。',
+                'Ask your Agent to start a book in Wish mode. Planning is optional. Chapters go straight into the manuscript. Finalize when ready. Your Agent can work on several books at once.',
               )}
             </p>
           </div>

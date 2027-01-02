@@ -184,6 +184,9 @@ describe('设置页', () => {
         '作品设定', '大纲构架', '人物关系', '伏笔安排', '剧情树', '本地资料库',
         'leekwriter_read_writing_context', 'leekwriter_read_creative_variants', 'leekwriter_read_characters',
         'leekwriter_read_plot', 'leekwriter_confirm_thread_event', 'currentState.updatedAtChapter',
+        '优先用 MCP', 'Computer Use', '直接写入可编辑的章节正文', '不占用编号正文草稿',
+        'leekwriter_list_books', 'leekwriter_open_book', 'projectId', 'sessionKey', 'PROJECT_SESSION_MISMATCH',
+        'expectedBlueprintRevision', 'expectedMetadataRevision', 'METADATA_REVISION_CONFLICT', 'idleMinutes', 'AUTHOR_STOPPED',
         '许愿模式', 'leekwriter_create_book', 'draftsOnly', 'allowFinalize', '1–6', 'leekwriter_finalize', 'expectedFinalRevision', 'finalizationAccess', 'workingDraft',
         'finalizedHistory', 'workingHistory', 'nextChapterNumber', 'includeIntroduction', 'assignment', 'laterStateOmitted', 'expectedRevision', 'leekwriter_set_mode', 'allowReplace',
       ]) expect(guide).toContain(term)
@@ -270,7 +273,7 @@ describe('设置页', () => {
     expect(host!.textContent).not.toMatch(/Node\.js|一部作品，一次交接|也允许替换已有定稿/u)
     expect(host!.querySelector('.stage-mcp-heading')?.textContent).toContain('启用 MCP先启用 MCP')
     expect(host!.querySelector('.stage-mcp-instructions')?.textContent).toBe('点击「复制给 Agent」，把复制的文本（连接配置和写作指南）发给你的 Agent。可在对话中选择讨论、协作或许愿模式来创作你的作品。')
-    expect(host!.querySelector('.stage-mcp-lock')?.textContent).toBe('Agent 写作期间，当前作品暂时锁定，你仍可编辑其他作品。暂停、完成或连续 10 分钟无操作时，作品自动解锁。')
+    expect(host!.querySelector('.stage-mcp-lock')?.textContent).toBe('书架上的「AI 正在写作」提醒你暂时别改这本书。点「停止并解锁」，AI 就不能继续写入这本书。其他作品不受影响。')
     expect(host!.textContent).toContain('雾港 · 第 6 章')
     expect(host!.textContent).toContain('保存正文 · +128 字')
     expect(byName('复制给 Agent')).toBeTruthy()

@@ -13,17 +13,18 @@ import { useStageStore } from '../stores/navigation/stage-store'
 import { useLocaleStore } from '../stores/locale-store'
 import { toast } from '../components/ui/Toast'
 
-export const useWriting = create<{ lock: WritingLock | null }>(() => ({ lock: null }))
+export const useWriting = create<{ locks: WritingLock[] }>(() => ({ locks: [] }))
 
-export async function receiveWriting(lock: WritingLock | null) {
-  const previous = useWriting.getState().lock
-  useWriting.setState({ lock })
-  const text = useLocaleStore.getState().text
-  if (!lock) {
-    if (previous && !previous.preparing) toast.success(text('作品已解锁，可从书房打开', 'Book unlocked. Open it from the library.'))
-    return
+export async function receiveWriting(locks: WritingLock[]) {
+  const previous = useWriting.getState().locks
+  useWriting.setState({ locks })
+  for (const lock of locks) {
+    if (lock.preparing && !previous.some(item => item.id === lock.id)) await prepareWriting(lock)
   }
-  if (!lock.preparing || previous?.id === lock.id) return
+}
+
+async function prepareWriting(lock: WritingLock) {
+  const text = useLocaleStore.getState().text
   let accepted = false
   try {
     const { currentProject, closeProject, loading } = useProjectStore.getState()
@@ -42,5 +43,16 @@ export async function receiveWriting(lock: WritingLock | null) {
     }
   } finally {
     await ipc.invoke('leekwriter-mcp:ack', lock.id, accepted)
+  }
+}
+
+export async function stopWriting(lock: WritingLock) {
+  const text = useLocaleStore.getState().text
+  try {
+    const stopped = await ipc.invoke('leekwriter-mcp:pause', lock.id)
+    if (stopped) toast.success(text(`已停止 AI 写作，可以编辑《${lock.name}》了`, `AI stopped. You can edit “${lock.name}” now.`))
+    else toast.info(text('这次写作已经结束', 'This writing session has ended.'))
+  } catch {
+    toast.error(text('解锁失败，请重试', 'Could not unlock. Try again.'))
   }
 }

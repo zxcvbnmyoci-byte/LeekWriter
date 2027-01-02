@@ -18,6 +18,7 @@ import { loadCreativeVariants, notifyVariantStatsChanged, saveCreativeVariant } 
 import { toast } from '../ui/Toast'
 
 interface DraftVariantsBarProps {
+  draftId?: number
   chapterNumber: number
   projectKey: string
   editable: boolean
@@ -39,10 +40,11 @@ const ALL_COMPARE_OPTIONS: readonly DraftBarTab[] = [...CREATIVE_VARIANT_SLOTS, 
  * 以及全宽双栏「对比精选」工作区（点击对比精选后自动收起右侧栏，左右任意选择草稿 1–6 或定稿双栏对照与互摘）。
  */
 export default function DraftVariantsBar(props: DraftVariantsBarProps) {
-  return <DraftVariantsBarInner key={`${props.projectKey}:chapter:${props.chapterNumber}`} {...props} />
+  return <DraftVariantsBarInner key={`${props.projectKey}:chapter:${props.chapterNumber}:${props.draftId ?? 0}`} {...props} />
 }
 
 function DraftVariantsBarInner({
+  draftId,
   chapterNumber,
   projectKey,
   editable,
@@ -61,6 +63,7 @@ function DraftVariantsBarInner({
   const [slots, setSlots] = useState<Record<CreativeVariantSlot, string>>(EMPTY_SLOTS)
   const [finalization, setFinalization] = useState<CreativeVariantFinalization | null>(null)
   const [finalBuffer, setFinalBuffer] = useState('')
+  const [mainProse, setMainProse] = useState(false)
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
   const [compareOpen, setCompareOpen] = useState(false)
@@ -113,6 +116,16 @@ function DraftVariantsBarInner({
       const next = readSlotContents(group)
       const allEmpty = CREATIVE_VARIANT_SLOTS.every(slot => !next[slot].trim())
       const seed = initialBodyRef.current
+      const manuscript = group.mainDraftId != null && (draftId == null || group.mainDraftId === draftId)
+      setMainProse(manuscript)
+      if (manuscript) {
+        setSlots(next)
+        setActiveTab('final')
+        setFinalBuffer(seed)
+        setFinalization(group.finalization)
+        setReady(true)
+        return
+      }
       if (allEmpty && seed.trim()) {
         next[1] = seed
         try {
@@ -142,17 +155,17 @@ function DraftVariantsBarInner({
       setReady(true)
     }).catch(() => {
       if (!alive) return
-      setSlots({ ...EMPTY_SLOTS, 1: initialBodyRef.current })
-      setFinalization(null)
-      setFinalBuffer(!editable ? initialBodyRef.current : '')
-      setReady(true)
+      // A failed read must never turn existing prose into a numbered draft.
+      setReady(false)
+      setActiveTab('final')
+      setFinalBuffer(initialBodyRef.current)
     })
 
     return () => {
       alive = false
       if (syncTimerRef.current) clearTimeout(syncTimerRef.current)
     }
-  }, [projectKey, scopeKey, getSession, editable])
+  }, [projectKey, scopeKey, getSession, editable, draftId])
 
   // 外部 Agent 通过 MCP 写入草稿 1-6 时自动刷新非当前激活槽位与定稿状态
   useEffect(() => globalEventBus.on('REFRESH_RESOURCE', ({ projectSession, resources }) => {
@@ -212,7 +225,7 @@ function DraftVariantsBarInner({
   }, [currentContent, editable, ready, compareOpen, busy, scopeKey, getSession, currentBodyRef])
 
   const tabLabel = (tab: DraftBarTab) => (
-    tab === 'final' ? text('正文定稿', 'Final prose') : variantSlotLabel('draft', tab, text)
+    tab === 'final' ? (mainProse && editable ? text('正文', 'Manuscript') : text('正文定稿', 'Final prose')) : variantSlotLabel('draft', tab, text)
   )
 
   const readTabContent = (tab: DraftBarTab): string => {
@@ -326,7 +339,18 @@ function DraftVariantsBarInner({
     }
   }
 
-  const handleSwitchTab = async (nextTab: DraftBarTab) => {
+  const handleSwitchTab = async (nextTab: DraftBarTab, adopting = false) => {
+    if (!ready) return
+    // The main manuscript stays in the editor. Browse and edit alternatives side by side.
+    if (mainProse && !adopting) {
+      if (nextTab === 'final') {
+        if (compareOpen) await closeCompareMode()
+      } else if (compareOpen) {
+        setLeftSource('final')
+        setRightSource(nextTab)
+      } else await openCompareMode(nextTab)
+      return
+    }
     if (compareOpen) {
       // 在对比模式下点击上方槽位按钮：直接切换左侧对照槽位
       if (nextTab === rightSource) {
@@ -455,7 +479,7 @@ function DraftVariantsBarInner({
       if (!session || !onQuickFinalize || busy || !editable || !ready || compareOpen) return
       const body = readTabContent(slot)
       if (!body.trim()) return
-      if (activeTab !== slot && !await handleSwitchTab(slot)) return
+      if (activeTab !== slot && !await handleSwitchTab(slot, true)) return
       if (!isProjectSessionCurrent(session) || currentBodyRef.current !== body) return
       setBusy(true)
       try {
@@ -486,14 +510,14 @@ function DraftVariantsBarInner({
             type="button"
             role="tab"
             aria-selected={!compareOpen ? activeTab === 'final' : (leftSource === 'final' || rightSource === 'final')}
-            disabled={busy}
+            disabled={busy || !ready}
             className="wa-draft-slot-btn wa-draft-slot-btn--final"
             data-filled={liveFinalWords > 0 || undefined}
             data-final={Boolean(finalization || !editable) || undefined}
             onClick={() => void handleSwitchTab('final')}
           >
             <BadgeCheck size={12} className="wa-variant-tab-check" aria-hidden />
-            <span>{text('正文定稿', 'Final prose')}</span>
+            <span>{tabLabel('final')}</span>
             <small>{liveFinalWords > 0 ? text(`${liveFinalWords.toLocaleString(locale)}字`, `${liveFinalWords}w`) : text('未定稿', 'None')}</small>
           </button>
 
@@ -506,7 +530,7 @@ function DraftVariantsBarInner({
                 type="button"
                 role="tab"
                 aria-selected={selected}
-                disabled={busy}
+                disabled={busy || !ready}
                 className="wa-draft-slot-btn"
                 data-filled={words > 0 || undefined}
                 data-final={isFinalSource || undefined}

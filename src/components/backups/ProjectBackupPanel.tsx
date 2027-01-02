@@ -408,7 +408,7 @@ function ProjectBackupPanelSession({
     </section>}
 
     {!localOnly && <section className="space-y-3 rounded-lg border border-[var(--color-border)] p-4">
-      <h3 className={`flex items-center gap-2 text-sm font-semibold${nutstore ? ' stage-set-feature' : ''}`}><Cloud size={16} aria-hidden />{nutstore ? text('坚果云', 'Nutstore') : 'WebDAV'}</h3>
+      <h3 className="flex items-center gap-2 text-sm font-semibold"><Cloud size={16} aria-hidden />{nutstore ? text('坚果云', 'Nutstore') : 'WebDAV'}</h3>
       {nutstore && <p className="text-xs text-[var(--color-text-muted)]">{text(
         '在坚果云的「账户信息 → 安全选项 → 第三方应用管理」生成应用密码。上传会保留各次作品快照，恢复会创建本地副本。',
         'Create an app password in Nutstore under Account Information → Security → Third-party App Management. Uploads retain snapshots, and restores create local copies.',

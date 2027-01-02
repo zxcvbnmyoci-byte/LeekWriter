@@ -60,9 +60,10 @@ export default function StageTopBar({ crumbs, library, focus, focusTitle, workMe
   const toggleDrawer = useWriterAssistantStore(s => s.toggleDrawer)
   const settingsOpen = useLayoutStore(s => s.settingsOpen)
 
+  // Tauri’s deep region includes layout spacers and labels, excluding interactive controls.
   if (focus) {
     return (
-      <header className="stage-topbar" data-focus="true" data-tauri-drag-region>
+      <header className="stage-topbar" data-focus="true" data-tauri-drag-region="deep">
         {focusTitle.chapter !== undefined && <span className="stage-focus-no">{focusTitle.chapter}</span>}
         <span className="stage-focus-title">{focusTitle.title}</span>
         <span className="stage-topbar-gap" />
@@ -77,7 +78,7 @@ export default function StageTopBar({ crumbs, library, focus, focusTitle, workMe
   }
 
   return (
-    <header className="stage-topbar" data-tauri-drag-region>
+    <header className="stage-topbar" data-tauri-drag-region="deep">
       <span className="stage-brand" aria-hidden="true" />
       {library || !projectName
         ? <span className="stage-work-title">{text(APP_BRAND.zhName, APP_BRAND.enName)}</span>

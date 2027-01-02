@@ -5,6 +5,7 @@ pub(crate) mod mode;
 mod context;
 mod new_book;
 mod candidates;
+mod sessions;
 
 use std::fs;
 use std::net::SocketAddr;
@@ -24,7 +25,7 @@ use tokio::net::TcpListener;
 use tokio::sync::oneshot;
 use uuid::Uuid;
 
-const WRITING_LOCK_IDLE_TIMEOUT_SECS: i64 = 10 * 60;
+
 
 use crate::db::open_existing_project_db;
 use crate::handlers::db_cast_plot::{
@@ -90,28 +91,17 @@ pub fn format_mcp_config_json(executable_path: &Path, port: u16) -> String {
 }
 
 pub fn expire_stale_writing_lock_in_memory(inner: &mut crate::state::AppInner, now: DateTime<Utc>) -> bool {
-    let is_stale = inner.writing_lock.as_ref().is_some_and(|lock| {
-        DateTime::parse_from_rfc3339(&lock.last_activity_at)
-            .map(|dt| (now - dt.with_timezone(&Utc)).num_seconds() >= WRITING_LOCK_IDLE_TIMEOUT_SECS)
-            .unwrap_or(false)
+    let mut expired = Vec::new();
+    inner.writing_locks.retain(|lock| {
+        let stale = DateTime::parse_from_rfc3339(&lock.last_activity_at)
+            .map(|dt| (now - dt.with_timezone(&Utc)).num_seconds() >= lock.idle_minutes * 60)
+            .unwrap_or(true);
+        if stale { expired.push(lock.book.clone()); }
+        !stale
     });
-    if !is_stale {
-        return false;
-    }
-    if let Some(lock) = inner.writing_lock.take() {
-        AppState::record_activity(
-            inner,
-            WritingActivity {
-                at: now.timestamp_millis(),
-                book: lock.book,
-                action: "timeout".to_string(),
-                chapter: None,
-                delta: None,
-                failed: None,
-            },
-        );
-    }
-    true
+    let changed = !expired.is_empty();
+    for book in expired { sessions::activity(inner, book, "timeout"); }
+    changed
 }
 
 fn expire_stale_writing_lock(app: &AppHandle, state: &AppState) {
@@ -268,7 +258,9 @@ pub fn stop_server(app: &AppHandle, state: &AppState) {
             remove_bridge_token(&token_file_path(), &handle.token);
             let _ = handle.shutdown_tx.send(());
         }
-        inner.writing_lock.take().is_some()
+        let active = !inner.writing_locks.is_empty();
+        inner.writing_locks.clear();
+        active
     } else {
         false
     };
@@ -333,71 +325,31 @@ pub async fn handle_ipc(
         "leekwriter-mcp:lock" => {
             expire_stale_writing_lock(app, state);
             let inner = state.inner.lock().map_err(|e| e.to_string())?;
-            if let Some(lock) = &inner.writing_lock {
-                Ok(lock_to_view_json(lock))
-            } else {
-                Ok(Value::Null)
-            }
+            Ok(Value::Array(inner.writing_locks.iter().map(lock_to_view_json).collect()))
         }
         "leekwriter-mcp:ack" => {
-            let id = args.first().and_then(|v| v.as_str()).unwrap_or("");
-            let accepted = args.get(1).and_then(|v| v.as_bool()).unwrap_or(false);
-            let updated_lock = {
-                let mut inner = state.inner.lock().map_err(|e| e.to_string())?;
-                let mut changed = false;
-                if let Some(lock) = inner.writing_lock.as_mut() {
-                    if lock.id == id && !lock.acknowledged && lock.ack_tx.is_some() {
-                        changed = true;
-                        if let Some(tx) = lock.ack_tx.take() {
-                            let _ = tx.send(accepted);
-                        }
-                        if accepted {
-                            lock.acknowledged = true;
-                            lock.last_activity_at = now_iso();
-                        } else {
-                            inner.writing_lock = None;
-                        }
-                    }
-                }
-                if changed {
-                    Some(inner.writing_lock.as_ref().map(lock_to_view_json).unwrap_or(Value::Null))
+            let id = args.first().and_then(Value::as_str).unwrap_or("");
+            let accepted = args.get(1).and_then(Value::as_bool).unwrap_or(false);
+            let mut inner = state.inner.lock().map_err(|e| e.to_string())?;
+            if let Some(i) = inner.writing_locks.iter().position(|l|l.id==id && !l.acknowledged) {
+                let lock = &mut inner.writing_locks[i];
+                let sent = lock.ack_tx.take().is_some_and(|tx|tx.send(accepted).is_ok());
+                if sent && accepted {
+                    lock.acknowledged = true;
+                    lock.last_activity_at = now_iso();
                 } else {
-                    None
+                    inner.writing_locks.remove(i);
                 }
-            };
-            if let Some(lock_val) = updated_lock {
-                emit_mcp_change(app, json!({ "resource": "writing", "lock": lock_val }));
+                drop(inner);
+                emit_mcp_change(app,json!({"resource":"writing","lock":null}));
             }
             Ok(Value::Null)
         }
         "leekwriter-mcp:pause" => {
-            let id = args.first().and_then(|v| v.as_str()).unwrap_or("");
-            let matched = {
-                let mut inner = state.inner.lock().map_err(|e| e.to_string())?;
-                let is_match = inner
-                    .writing_lock
-                    .as_ref()
-                    .map(|l| l.id == id || id.is_empty())
-                    .unwrap_or(false);
-                if is_match {
-                    if let Some(lock) = inner.writing_lock.take() {
-                        AppState::record_activity(
-                            &mut inner,
-                            WritingActivity {
-                                at: Utc::now().timestamp_millis(),
-                                book: lock.book,
-                                action: "paused".to_string(),
-                                chapter: None,
-                                delta: None,
-                                failed: None,
-                            },
-                        );
-                    }
-                }
-                is_match
-            };
+            let id = args.first().and_then(Value::as_str).unwrap_or("");
+            let matched = sessions::author_stop(&mut *state.inner.lock().map_err(|e|e.to_string())?,id);
             if matched {
-                emit_mcp_change(app, json!({ "resource": "writing", "lock": Value::Null }));
+                emit_mcp_change(app, json!({ "resource": "writing", "lock": null }));
                 emit_mcp_change(app, json!({ "resource": "activity" }));
             }
             Ok(json!(matched))
@@ -503,19 +455,19 @@ pub fn tool_definitions() -> Value {
                 "goldenFinger": { "type": "string" },
                 "globalGuidance": { "type": "string" }
             } });
-    json!([
+    let mut definitions = json!([
         finalize::definition(),
         mode::definition(),
         new_book::definition(),
         {
             "name": "leekwriter_read_project",
             "description": "Read the book, session, setup and first 200 blueprint summaries. nextChapterNumber follows the highest chapter with prose, including working drafts. An introduction is unnumbered; request its text with includeIntroduction.",
-            "inputSchema": { "type": "object", "properties": {"includeIntroduction":{"type":"boolean","default":false}} }
+            "inputSchema": { "type": "object", "properties": {"includeIntroduction":{"type":"boolean","default":false},"editor":{"type":"boolean","description":"Read the book in the human editor before a new handoff, without a sessionKey."}} }
         },
         {
             "name": "leekwriter_begin_writing",
-            "description": "Start collaboration without finalization, or reuse an existing handoff. Prefer leekwriter_set_mode to select the mode requested in chat.",
-            "inputSchema": { "type": "object", "properties": {} }
+            "description": "Start collaboration using leaseId from read_project, or reuse a handoff with projectId and sessionKey. Prefer leekwriter_set_mode to select the mode requested in chat.",
+            "inputSchema": { "type": "object", "properties": {"leaseId":{"type":"string","minLength":1}} }
         },
         {
             "name": "leekwriter_writing_heartbeat",
@@ -543,24 +495,28 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "leekwriter_save_draft",
-            "description": "Create or update a chapter's working draft. In wish mode the text is also saved to a numbered slot, returned as slot. To change existing working prose, pass expectedRevision from workingDraft.draftRevision or draft.draftRevision in leekwriter_read_chapter.",
+            "description": "Create or update a chapter's working draft. Wish mode saves editable main prose directly, without filling numbered slots or finalizing. To change existing working prose, pass expectedRevision from workingDraft.draftRevision or draft.draftRevision in leekwriter_read_chapter.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "chapterNumber": { "type": "integer", "minimum": 1 },
                     "content": { "type": "string" },
                     "title": { "type": "string" },
-                    "expectedRevision": { "type": "string" }
+                    "expectedRevision": { "type": "string" },
+                    "blueprint":{"type":"object","description":"Optional plan saved atomically with this chapter. Omit to leave the plan unchanged.","additionalProperties":false,"properties":{
+                        "purpose":{"type":"string"},"keyEvents":{"type":"string"},"suspenseHook":{"type":"string"},"userGuidance":{"type":"string"},"notes":{"type":"string"}
+                    }}
                 },
                 "required": ["chapterNumber", "content"]
             }
         },
         {
             "name": "leekwriter_add_chapter",
-            "description": "Append a new chapter with optional title, blueprint notes, and initial content.",
+            "description": "Atomically append blueprint and main prose together with title, purpose, keyEvents and content. For a specific chapter use save_draft with optional blueprint.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
+                    "expectedChapterNumber":{"type":"integer","minimum":1,"description":"Reject if another request has already taken the intended new chapter number."},
                     "title": { "type": "string" },
                     "purpose": { "type": "string" },
                     "keyEvents": { "type": "string" },
@@ -749,7 +705,9 @@ pub fn tool_definitions() -> Value {
                 }
             }
         }
-    ])
+    ]);
+    sessions::register(definitions.as_array_mut().unwrap());
+    definitions
 }
 
 fn is_write_tool(name: &str) -> bool {
@@ -770,6 +728,52 @@ fn is_write_tool(name: &str) -> bool {
     )
 }
 
+fn read_blueprint(db: &rusqlite::Connection, ch: i64) -> Result<Option<Value>, String> {
+    let mut bp = db
+        .query_row(
+            "SELECT title, purpose, key_events, suspense_hook, user_guidance, notes FROM blueprints WHERE chapter_number = ?1",
+            [ch],
+            |r| {
+                Ok(json!({
+                    "chapterNumber": ch,
+                    "title": r.get::<_, String>(0).unwrap_or_default(),
+                    "purpose": r.get::<_, String>(1).unwrap_or_default(),
+                    "keyEvents": r.get::<_, String>(2).unwrap_or_default(),
+                    "suspenseHook": r.get::<_, String>(3).unwrap_or_default(),
+                    "userGuidance": r.get::<_, String>(4).unwrap_or_default(),
+                    "notes": r.get::<_, String>(5).unwrap_or_default(),
+                }))
+            },
+        )
+        .optional()
+        .map_err(|e| e.to_string())?;
+    if let Some(plan) = &mut bp { finalize::add_revision(plan); }
+    Ok(bp)
+}
+
+fn check_blueprint(db: &rusqlite::Connection, ch: i64, args: &Value) -> Result<(),String> {
+    let patch = args.get("blueprint").unwrap_or(args);
+    let title = args.get("title").and_then(Value::as_str).filter(|t| !t.trim().is_empty() || args.get("content").is_none());
+    let expected = args.get("expectedBlueprintRevision");
+    if title.is_none() && args.get("blueprint").is_none() && args.get("content").is_some() && expected.is_none() {
+        return Ok(());
+    }
+    let plan = read_blueprint(db, ch)?;
+    if let Some(rev) = expected {
+        if !rev.is_string() || plan.as_ref().is_none_or(|p| p["revision"] != *rev) {
+            return Err("BLUEPRINT_REVISION_CONFLICT: Reread the chapter and merge the plan.".into());
+        }
+    } else if let Some(p) = plan {
+        let replacing = |field: &str, value: &str| p[field].as_str().is_some_and(|old| !old.is_empty() && old != value);
+        if title.is_some_and(|v| replacing("title",v)) ||
+            ["purpose","keyEvents","suspenseHook","userGuidance","notes"].iter().any(|key|
+                patch[*key].as_str().is_some_and(|v| replacing(key,v))) {
+            return Err("BLUEPRINT_REVISION_REQUIRED: Use blueprint.revision from read_chapter.".into());
+        }
+    }
+    Ok(())
+}
+
 fn compute_draft_revision(draft_id: i64, version: i64, body: &str) -> String {
     sha256_hex(&format!("{draft_id}:{version}:{}", sha256_hex(body)))
 }
@@ -780,13 +784,13 @@ async fn begin_writing_with_handshake(
     writer: &str,
     request: Option<mode::Request>,
 ) -> Result<Value, String> {
-    let (lock_id, book_name, session_json, lock_view, ack_rx) = {
+    expire_stale_writing_lock(app, state);
+    let (lock_id, book_name, lock_view, ack_rx) = {
         let mut inner = state.inner.lock().map_err(|e| e.to_string())?;
-        expire_stale_writing_lock_in_memory(&mut inner, Utc::now());
 
         if let Some(req) = &request {
             if let Some(result) = req.switch(&mut inner, writer)? {
-                let view = inner.writing_lock.as_ref().map(lock_to_view_json);
+                let view = inner.writing_locks.iter().find(|lock| Some(lock.id.as_str()) == result["lockId"].as_str()).map(lock_to_view_json);
                 drop(inner);
                 emit_mcp_change(app, json!({"resource":"writing","lock":view}));
                 emit_mcp_change(app, json!({"resource":"activity"}));
@@ -794,34 +798,14 @@ async fn begin_writing_with_handshake(
             }
         }
 
-        if let Some(existing) = inner.writing_lock.as_ref() {
-            if existing.writer != writer {
-                return Err(format!(
-                    "WRITING_LOCK_HELD: book '{}' is currently locked by another Agent session.",
-                    existing.book
-                ));
-            }
-            if existing.acknowledged {
-                return Ok(json!({
-                    "ok": true,
-                    "lockId": existing.id,
-                    "mode": mode::label(existing.finalization_access),
-                    "finalizationAccess": existing.finalization_access,
-                    "book": existing.book,
-                    "projectSession": {
-                        "projectId": existing.project_id,
-                        "leaseId": existing.lease_id,
-                        "projectPath": existing.path,
-                    }
-                }));
-            }
-            return Err("WRITING_LOCK_HANDSHAKE_IN_PROGRESS".into());
-        }
-
         let proj = inner
             .open_project
             .as_ref()
             .ok_or_else(|| "No project is currently open in LeekWriter.".to_string())?;
+        if inner.stopped_books.contains(&proj.project_id) {return Err("AUTHOR_STOPPED".into());}
+        if inner.writing_locks.iter().any(|l|l.project_id==proj.project_id || l.root_path==proj.root_path) {
+            return Err("WRITING_LOCK_HANDSHAKE_IN_PROGRESS".into());
+        }
         let root_path = proj.root_path.clone();
         let path_str = root_path.to_string_lossy().to_string();
         let project_id = proj.project_id.clone();
@@ -832,7 +816,11 @@ async fn begin_writing_with_handshake(
         let lock_id = Uuid::new_v4().to_string();
         let now = now_iso();
         let (ack_tx, ack_rx) = oneshot::channel::<bool>();
+        let access = request.as_ref().map(mode::Request::access).unwrap_or_default();
         let lock = WritingLockState {
+            metadata_revision: 0,
+            session_key:Uuid::new_v4().to_string(),
+            idle_minutes: request.as_ref().and_then(|r| r.idle_minutes).unwrap_or_else(||sessions::default_minutes(access)),
             id: lock_id.clone(),
             writer: writer.to_string(),
             project_id: project_id.clone(),
@@ -848,13 +836,8 @@ async fn begin_writing_with_handshake(
             db: dedicated_db,
         };
         let lock_view = lock.to_view_json();
-        let session_json = json!({
-            "projectId": project_id,
-            "leaseId": lease_id,
-            "projectPath": path_str,
-        });
-        inner.writing_lock = Some(lock);
-        (lock_id, book_name, session_json, lock_view, ack_rx)
+        inner.writing_locks.push(lock);
+        (lock_id, book_name, lock_view, ack_rx)
     };
 
     // Signal renderer (`agent-writing.ts`) with `preparing: true` so it checks unsaved edits,
@@ -869,9 +852,7 @@ async fn begin_writing_with_handshake(
 
     if !accepted {
         if let Ok(mut inner) = state.inner.lock() {
-            if inner.writing_lock.as_ref().is_some_and(|l| l.id == lock_id) {
-                inner.writing_lock = None;
-            }
+            inner.writing_locks.retain(|l|l.id!=lock_id);
         }
         emit_mcp_change(app, json!({ "resource": "writing", "lock": Value::Null }));
         return Err(
@@ -895,16 +876,9 @@ async fn begin_writing_with_handshake(
     }
     emit_mcp_change(app, json!({ "resource": "activity" }));
 
-    let access = state.inner.lock().map_err(|e|e.to_string())?.writing_lock.as_ref()
-        .filter(|l| l.id == lock_id && l.acknowledged).ok_or("WRITING_LOCK_RELEASED")?.finalization_access;
-    Ok(json!({
-        "ok": true,
-        "lockId": lock_id,
-        "mode": mode::label(access),
-        "finalizationAccess": access,
-        "book": book_name,
-        "projectSession": session_json,
-    }))
+    let inner = state.inner.lock().map_err(|e|e.to_string())?;
+    let lock = inner.writing_locks.iter().find(|l|l.id==lock_id && l.acknowledged).ok_or("WRITING_LOCK_RELEASED")?;
+    Ok(sessions::receipt(lock))
 }
 
 pub async fn execute_mcp_tool(
@@ -915,7 +889,17 @@ pub async fn execute_mcp_tool(
     args: &Value,
 ) -> Result<Value, String> {
     if name == "leekwriter_begin_writing" {
-        return begin_writing_with_handshake(app, state, writer, None).await;
+        if args.get("sessionKey").is_some() {
+            expire_stale_writing_lock(app, state);
+            let inner = state.inner.lock().map_err(|e| e.to_string())?;
+            let i=sessions::route(&inner,writer,args)?.ok_or("WRITING_LOCK_REQUIRED")?;
+            return Ok(sessions::receipt(&inner.writing_locks[i]));
+        }
+        let mut handoff = args.clone();
+        let fields = handoff.as_object_mut().ok_or("INVALID_HANDOFF")?;
+        fields.insert("mode".into(), json!("collaboration"));
+        let request = mode::Request::parse(&handoff)?;
+        return begin_writing_with_handshake(app, state, writer, Some(request)).await;
     }
     if name == "leekwriter_set_mode" {
         let request = mode::Request::parse(args)?;
@@ -958,68 +942,62 @@ pub fn execute_mcp_tool_sync(
         return Ok((result, expired_before));
     }
 
-    // Handle lock lifecycle commands first (they don't require open_project).
+    if name == "leekwriter_list_books" {
+        return Ok((Ok((sessions::list(&inner),None)),expired_before));
+    }
+    if name == "leekwriter_open_book" {
+        return Ok((sessions::open(&mut inner,writer,args),expired_before));
+    }
+    // A fresh worker may share no transport identity with its parent. Never
+    // silently read the human editor as context for an active writing task.
+    let editor_read = !is_write_tool(name) && args.get("sessionKey").is_none()
+        && (args.get("projectId").is_some() || (name == "leekwriter_read_project" && args["editor"] == true));
+    let index = if editor_read {
+        None
+    } else {match sessions::route(&inner,writer,args) {
+        Ok(i)=>i,
+        Err(e)=>return Ok((Err(e),expired_before)),
+    }};
+    if args["editor"] == true && index.is_some() {
+        return Ok((Err("AMBIGUOUS_BOOK".into()),expired_before));
+    }
+    if index.is_none() && !inner.writing_locks.is_empty() && !editor_read &&
+        (name.starts_with("leekwriter_read_") || name == "leekwriter_open_view") {
+        return Ok((Err("AMBIGUOUS_BOOK: Supply projectId and sessionKey, or use read_project with editor=true to verify the human editor.".into()), expired_before));
+    }
+    if index.is_none() && args.get("projectId").is_some_and(|id|
+        inner.open_project.as_ref().is_none_or(|p| id != &p.project_id)) {
+        return Ok((Err("PROJECT_SESSION_MISMATCH".into()), expired_before));
+    }
+    let metadata_base = args.get("expectedMetadataRevision").and_then(Value::as_u64);
+    let mut clean;
+    let args = if args.get("sessionKey").is_some() || args.get("projectId").is_some() {
+        clean=args.clone();
+        let fields = clean.as_object_mut().unwrap();
+        for key in ["sessionKey", "projectId", "projectPath", "leaseId", "expectedMetadataRevision"] { fields.remove(key); }
+        if name != "leekwriter_finalize" { fields.remove("lockId"); }
+        &clean
+    } else {args};
     if name == "leekwriter_writing_heartbeat" {
-        let ok = if let Some(lock) = inner.writing_lock.as_mut() {
-            if lock.writer == writer && lock.acknowledged {
-                lock.last_activity_at = now_iso();
-                true
-            } else {
-                false
-            }
-        } else {
-            false
-        };
-        if !ok {
-            return Ok((Err("WRITING_LOCK_REQUIRED: No active writing lock held by this session.".into()), expired_before));
+        if let Some(i)=index {
+            let lock=&mut inner.writing_locks[i];
+            lock.last_activity_at=now_iso();
+            return Ok((Ok((json!({"ok":true,"idleMinutes":lock.idle_minutes}),None)),expired_before));
         }
-        return Ok((Ok((json!({ "ok": true }), None)), expired_before));
+        return Ok((Err("WRITING_LOCK_REQUIRED".into()),expired_before));
     }
-
-    if name == "leekwriter_pause_writing" || name == "leekwriter_finish_writing" {
-        let action_label = if name == "leekwriter_pause_writing" { "paused" } else { "finished" };
-        if let Some(lock) = inner.writing_lock.as_ref() {
-            if lock.writer != writer {
-                return Ok((Err("WRITING_LOCK_HELD_BY_ANOTHER_AGENT".into()), expired_before));
-            }
-        }
-        if let Some(lock) = inner.writing_lock.take() {
-            AppState::record_activity(
-                &mut inner,
-                WritingActivity {
-                    at: Utc::now().timestamp_millis(),
-                    book: lock.book,
-                    action: action_label.to_string(),
-                    chapter: None,
-                    delta: None,
-                    failed: None,
-                },
-            );
-        }
-        return Ok((
-            Ok((json!({ "ok": true }), Some(json!({ "resource": "writing", "lock": Value::Null })))),
-            expired_before,
-        ));
+    if matches!(name,"leekwriter_pause_writing"|"leekwriter_finish_writing") {
+        let Some(i)=index else{return Ok((Err("WRITING_LOCK_REQUIRED".into()),expired_before));};
+        let lock=inner.writing_locks.remove(i);
+        sessions::activity(&mut inner,lock.book,if name=="leekwriter_pause_writing"{"paused"}else{"finished"});
+        return Ok((Ok((json!({"ok":true}),Some(json!({"resource":"writing","lock":null})))),expired_before));
     }
-
-    // Enforce writing lock on all mutating tools; route operations to the lock's dedicated DB
-    // whenever this writer holds the lock (so the human can safely close the book or open another).
-    let uses_locked_db = match inner.writing_lock.as_ref() {
-        Some(lock) if lock.writer == writer && lock.acknowledged => true,
-        _ => {
-            if is_write_tool(name) {
-                return Ok((
-                    Err("WRITING_LOCK_REQUIRED: Verify the book with leekwriter_read_project and use leekwriter_set_mode before modifying it.".into()),
-                    expired_before,
-                ));
-            }
-            false
-        }
-    };
-
+    if index.is_none() && is_write_tool(name) {
+        return Ok((Err("WRITING_LOCK_REQUIRED: Verify the book and supply its sessionKey.".into()),expired_before));
+    }
+    let selected=index.map(|i|&inner.writing_locks[i]);
     let (book_name, project_id, lease_id, project_path, db_ref): (String, String, String, String, &rusqlite::Connection) =
-        if uses_locked_db {
-            let lock = inner.writing_lock.as_ref().unwrap();
+        if let Some(lock) = selected {
             (
                 lock.book.clone(),
                 lock.project_id.clone(),
@@ -1046,11 +1024,17 @@ pub fn execute_mcp_tool_sync(
         "projectPath": project_path,
     });
 
-    let wish = uses_locked_db && inner.writing_lock.as_ref().is_some_and(|lock|
+    let wish = selected.is_some_and(|lock|
         mode::label(lock.finalization_access) == "wish");
     let mut word_delta: Option<i64> = None;
 
-    let result: Result<(Value, Option<Value>), String> = (|| -> Result<(Value, Option<Value>), String> {
+    let mut result: Result<(Value, Option<Value>), String> = (|| -> Result<(Value, Option<Value>), String> {
+        if sessions::edits_metadata(name) {
+            let expected = metadata_base.ok_or("METADATA_REVISION_REQUIRED")?;
+            if expected != selected.ok_or("WRITING_LOCK_REQUIRED")?.metadata_revision {
+                return Err("METADATA_REVISION_CONFLICT: Reread project and affected records before merging.".into());
+            }
+        }
         match name {
         "leekwriter_read_project" => {
             let core = read_project_core_value(db_ref).unwrap_or_else(|| json!({}));
@@ -1082,8 +1066,9 @@ pub fn execute_mcp_tool_sync(
                 .filter(|s: &String| !s.trim().is_empty());
             let mut result = json!({
                     "name": book_name,
+                    "metadataRevision": selected.map(|lock|lock.metadata_revision),
                     "projectSession": session_json,
-                    "mode": if uses_locked_db { inner.writing_lock.as_ref().map(|l|mode::label(l.finalization_access)).unwrap_or("discussion") } else { "discussion" },
+                    "mode": selected.map(|l|mode::label(l.finalization_access)).unwrap_or("discussion"),
                     "chapterCount": chapter_count,
                     "core": core,
                     "blueprints": blueprints,
@@ -1098,25 +1083,7 @@ pub fn execute_mcp_tool_sync(
 
         "leekwriter_read_chapter" => {
             let ch = args["chapterNumber"].as_i64().filter(|n| (1..=9_007_199_254_740_991).contains(n)).ok_or("INVALID_CHAPTER_NUMBER")?;
-            let bp = db_ref
-                .query_row(
-                    "SELECT title, purpose, key_events, suspense_hook, user_guidance, notes FROM blueprints WHERE chapter_number = ?1",
-                    [ch],
-                    |r| {
-                        Ok(json!({
-                            "chapterNumber": ch,
-                            "title": r.get::<_, String>(0).unwrap_or_default(),
-                            "purpose": r.get::<_, String>(1).unwrap_or_default(),
-                            "keyEvents": r.get::<_, String>(2).unwrap_or_default(),
-                            "suspenseHook": r.get::<_, String>(3).unwrap_or_default(),
-                            "userGuidance": r.get::<_, String>(4).unwrap_or_default(),
-                            "notes": r.get::<_, String>(5).unwrap_or_default(),
-                        }))
-                    },
-                )
-                .optional()
-                .ok()
-                .flatten();
+            let bp = read_blueprint(db_ref, ch)?;
             let finalized = finalize::draft(db_ref,ch,true)?;
             let working = finalize::draft(db_ref,ch,false)?;
             let draft = finalized.as_ref().or(working.as_ref());
@@ -1129,7 +1096,7 @@ pub fn execute_mcp_tool_sync(
         }
 
         "leekwriter_finalize" => {
-            let lock = inner.writing_lock.as_ref().ok_or("WRITING_LOCK_REQUIRED")?;
+            let lock = selected.ok_or("WRITING_LOCK_REQUIRED")?;
             finalize::run(lock,args).map(|v| {
                 let resource=match v["kind"].as_str() {
                     Some("outline") => "outline", Some("blueprint") => "blueprints", _ => "drafts"
@@ -1198,6 +1165,7 @@ pub fn execute_mcp_tool_sync(
             }
 
             let tx = db_ref.unchecked_transaction().map_err(|e| e.to_string())?;
+            check_blueprint(&tx, ch, args)?;
             if let Some(title) = title_opt {
                 tx.execute(
                     "INSERT INTO blueprints (chapter_number, title, updated_at) VALUES (?1, ?2, datetime('now'))
@@ -1209,10 +1177,17 @@ pub fn execute_mcp_tool_sync(
                 // Direct-to-prose writing still needs a chapter in the sidebar.
                 candidates::ensure_chapter(&tx, ch)?;
             }
-            let (draft_id, ver) = if let Some((did, ver, cid, old_wc, old_body)) = existing {
-                if wish && old_body != content {
-                    candidates::store(&tx, "draft", &format!("chapter:{ch}"), &old_body)?;
+            let blueprint_slot = if let Some(plan) = args.get("blueprint") {
+                let fields=plan.as_object().ok_or("INVALID_BLUEPRINT")?;
+                if fields.iter().any(|(k,v)| !matches!(k.as_str(),"purpose"|"keyEvents"|"suspenseHook"|"userGuidance"|"notes") || !v.is_string()) {
+                    return Err("INVALID_BLUEPRINT".into());
                 }
+                let mut patch=plan.clone();
+                patch["chapterNumber"]=json!(ch);
+                upsert_blueprint_one(&tx,&patch)?;
+                if wish { candidates::store(&tx,"blueprint",&format!("chapter:{ch}"),&candidates::plan(plan))? } else {None}
+            } else {None};
+            let (draft_id, ver) = if let Some((did, ver, cid, old_wc, _)) = existing {
                 word_delta = Some(wc - old_wc);
                 tx.execute("UPDATE contents SET body = ?1 WHERE id = ?2", params![content, cid])
                     .map_err(|e| e.to_string())?;
@@ -1230,10 +1205,10 @@ pub fn execute_mcp_tool_sync(
                     .unwrap_or(1);
                 (did, ver)
             };
-            let slot = if wish {
-                if content.trim().is_empty() { return Err("VARIANT_CONTENT_REQUIRED".into()); }
-                candidates::store(&tx,"draft",&format!("chapter:{ch}"),content)?
-            } else { None };
+            if wish {
+                if content.trim().is_empty() {return Err("PROSE_CONTENT_REQUIRED".into());}
+                candidates::mark_manuscript(&tx,ch,draft_id)?;
+            }
             tx.commit().map_err(|e| e.to_string())?;
             let new_rev = compute_draft_revision(draft_id, ver, content);
             Ok((
@@ -1242,7 +1217,7 @@ pub fn execute_mcp_tool_sync(
                     "draftId": draft_id,
                     "chapterNumber": ch,
                     "wordCount": wc,
-                    "draftRevision": new_rev, "slot":slot,
+                    "draftRevision": new_rev, "destination":"manuscript","blueprintSlot":blueprint_slot,
                 }),
                 Some(json!({ "resource": "drafts", "draftId": draft_id, "projectSession": session_json })),
             ))
@@ -1260,7 +1235,10 @@ pub fn execute_mcp_tool_sync(
                     |r| r.get(0),
                 )
                 .unwrap_or(0);
-            let ch = max_bp.max(max_dr) + 1;
+            let ch = max_bp.max(max_dr).checked_add(1).filter(|n| *n <= 9_007_199_254_740_991).ok_or("INVALID_CHAPTER_NUMBER")?;
+            if args.get("expectedChapterNumber").is_some_and(|v| v.as_i64() != Some(ch)) {
+                return Err("APPEND_CONFLICT: Check the last chapter before appending.".into());
+            }
             let title = args
                 .get("title")
                 .and_then(|v| v.as_str())
@@ -1275,14 +1253,16 @@ pub fn execute_mcp_tool_sync(
             }
             upsert_blueprint_one(&tx, &bp)?;
             let content = args.get("content").and_then(|v| v.as_str()).unwrap_or("");
+            if wish && content.trim().is_empty() { return Err("PROSE_CONTENT_REQUIRED".into()); }
             let draft_id = create_draft_record(&tx, ch, "write", content)?;
             let scope = format!("chapter:{ch}");
-            let (slot,blueprint_slot) = if wish {
-                (candidates::store(&tx,"draft",&scope,content)?,candidates::store(&tx,"blueprint",&scope,&candidates::plan(args))?)
-            }else{(None,None)};
+            let blueprint_slot = if wish {
+                candidates::mark_manuscript(&tx,ch,draft_id)?;
+                candidates::store(&tx,"blueprint",&scope,&candidates::plan(args))?
+            }else{None};
             tx.commit().map_err(|e|e.to_string())?;
             Ok((
-                json!({ "success": true, "chapterNumber": ch, "draftId": draft_id, "title": title, "slot":slot, "blueprintSlot":blueprint_slot }),
+                json!({ "success": true, "chapterNumber": ch, "draftId": draft_id, "title": title, "destination":"manuscript", "blueprintSlot":blueprint_slot }),
                 Some(json!({ "resource": "drafts", "draftId": draft_id, "projectSession": session_json })),
             ))
         }
@@ -1344,10 +1324,15 @@ pub fn execute_mcp_tool_sync(
         }
 
         "leekwriter_save_blueprint" => {
+            if args.as_object().is_none_or(|fields| fields.iter().any(|(key,v)|
+                key != "chapterNumber" && (!matches!(key.as_str(), "title" | "purpose" | "keyEvents" | "suspenseHook" | "userGuidance" | "notes" | "expectedBlueprintRevision") || !v.is_string()))) {
+                return Err("INVALID_BLUEPRINT".into());
+            }
             if !args["chapterNumber"].as_i64().is_some_and(|n| (1..=9_007_199_254_740_991).contains(&n)) {
                 return Err("INVALID_CHAPTER_NUMBER".into());
             }
             let tx=db_ref.unchecked_transaction().map_err(|e|e.to_string())?;
+            check_blueprint(&tx, args["chapterNumber"].as_i64().ok_or("INVALID_CHAPTER_NUMBER")?, args)?;
             upsert_blueprint_one(&tx, args)?;
             let scope=format!("chapter:{}",args["chapterNumber"]);
             let slot=if wish { candidates::store(&tx,"blueprint",&scope,&candidates::plan(args))? } else {None};
@@ -1549,9 +1534,14 @@ pub fn execute_mcp_tool_sync(
         }
     })();
 
-    if let Some(lock) = inner.writing_lock.as_mut() {
-        if lock.writer == writer {
-            lock.last_activity_at = now_iso();
+    if let (Some(i), Ok((reply, _))) = (index, &mut result) {
+        let lock = &mut inner.writing_locks[i];
+        lock.last_activity_at = now_iso();
+        if sessions::edits_metadata(name) || name == "leekwriter_finalize" {
+            lock.metadata_revision += 1;
+            if let Some(obj) = reply.as_object_mut() {
+                obj.insert("metadataRevision".into(), json!(lock.metadata_revision));
+            }
         }
     }
     let ch_opt = args.get("chapterNumber").and_then(|v| v.as_i64()).or_else(||

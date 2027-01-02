@@ -106,17 +106,28 @@ export default function App() {
   }, [initLocale, initTheme, loadRecentProjects])
 
   useEffect(() => {
-    let current = true
+    // Changes may arrive out of order from different bridges. Always read the full shelf.
+    let generation = 0
+    let shelfTimer: ReturnType<typeof setTimeout> | undefined
+    const refresh = () => {
+      const request = ++generation
+      void ipc.invoke('leekwriter-mcp:lock').then(locks => {
+        if (request === generation && Array.isArray(locks)) return receiveWriting(locks)
+      }).catch(console.error)
+    }
     const off = ipc.on('project:leekwriter-mcp-change', change => {
       if (change.resource !== 'writing') return handleLeekWriterMcpChange(change)
-      current = false
-      if (change.created || !change.lock) void useProjectStore.getState().loadRecentProjects()
-      void receiveWriting(change.lock).catch(console.error)
+      // Batch shelf/cover reloads during bursts, while keeping handoffs immediate.
+      if ((change.created || !change.lock) && !shelfTimer) {
+        shelfTimer = setTimeout(() => {
+          shelfTimer = undefined
+          void useProjectStore.getState().loadRecentProjects().catch(console.error)
+        }, 150)
+      }
+      refresh()
     })
-    if (ipc.isElectron) void ipc.invoke('leekwriter-mcp:lock').then(lock => {
-      if (current && lock) return receiveWriting(lock)
-    }).catch(console.error)
-    return () => { current = false; off() }
+    if (ipc.isElectron) refresh()
+    return () => { generation++; clearTimeout(shelfTimer); off() }
   }, [])
 
   useEffect(() => {

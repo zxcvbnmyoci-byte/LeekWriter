@@ -42,20 +42,20 @@ Agent（AI 智能体客户端）是能直接调用本地工具、读写作品资
 
 - **先立骨架，再磨血肉**：建议先让 AI Agent 起草作品设定与大纲构架，再推进到章节细纲，最后落笔正文、满意后定稿；每一步都可以和 Agent 充分讨论、修改，再逐章打磨。
 - **连载动态同步，越写越稳**：连载期间让 Agent 实时更新人物关系和伏笔安排，剧情树与本地资料库按需启用。这样 Agent 每章动笔前都会先通过 MCP 查阅设定、前文与伏笔，定稿后再回写最新变化，从根本上缓解 AI 写作「上下文遗忘」和「吃设定」的痛点。
-- **想直接开写？一句话「开启许愿模式」**：如果你不想提前填任何前置设定，也可以把设定、大纲、细纲全部留空，直接对 Agent 说一句 **「开启许愿模式」**，告诉它写到哪一章，由它用 MCP 从零建书、逐章写入草稿。大纲、细纲和正文各有六份草稿，在「辅助」中可一键选稿定稿。只有明确授权后，Agent 才能代为定稿。
+- **想直接开写？一句话「开启许愿模式」**：如果你不想提前填任何前置设定，也可以把设定、大纲、细纲全部留空，直接对 Agent 说一句 **「开启许愿模式」**，告诉它写到哪一章，由它用 MCP 从零建书、逐章写入正文。大纲、细纲和正文各有六份草稿，在「辅助」中可一键选稿定稿。只有明确授权后，Agent 才能代为定稿。
 
 ## 三步连接你的 Agent (MCP)
 
 1. 在「设置 → Agent MCP」中开启 MCP，点击「复制给 Agent」复制连接配置。
 2. 打开你常用的 Agent（如 Trae、WorkBuddy、Qoder、豆包、Antigravity、Claude Code、Cursor、Codex、Gemini 等），粘贴发送配置文本即可自动接通。
-3. 当前作品 AI 写作期间会锁定防止冲突（期间你仍可打开其他作品）；暂停、完成或连续 10 分钟无操作时自动解锁。
+3. 可同时写多本书。每本书的封面会显示写作状态，点「停止并解锁」即可接手该书。许愿模式默认空闲 60 分钟后释放，协作模式为 10 分钟。
 
 ## 下载与签名说明
 
-本次 1.11.1 的 Mac 安装镜像为 `LeekWriter-mac-arm64-1.11.1.dmg`。请备份作品后升级。新格式支持六份草稿，1.9.2 无法打开升级后的作品。在线下载以实际发布的版本为准。
+本次 1.12.2 的 Mac 安装镜像为 `LeekWriter-mac-arm64-1.12.2.dmg`。请备份作品后升级。新格式支持六份草稿，1.9.2 无法打开升级后的作品。在线下载以实际发布的版本为准。
 
-- **macOS (Apple Silicon)**：发布后可前往 [Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) 下载 `LeekWriter-mac-arm64-1.11.1.dmg`（纯 Rust + Tauri 2 构建，仅使用 ad-hoc 签名，未使用 Developer ID 签名或公证；首次打开如遇系统拦截，请在「系统设置 → 隐私与安全性」中选择「仍要打开」）。
-- **Windows x64**：发布后可前往 [Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) 下载安装版 `LeekWriter_1.11.1_x64-setup.exe` 或便携免安装版 `LeekWriter_1.11.1_x64-portable.exe`（安装包未进行代码签名，首次运行如遇 SmartScreen 提示请选择「仍要运行」）。
+- **macOS (Apple Silicon)**：发布后可前往 [Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) 下载 `LeekWriter-mac-arm64-1.12.2.dmg`（纯 Rust + Tauri 2 构建，仅使用 ad-hoc 签名，未使用 Developer ID 签名或公证；首次打开如遇系统拦截，请在「系统设置 → 隐私与安全性」中选择「仍要打开」）。
+- **Windows x64**：发布后可前往 [Releases](https://github.com/zxcvbnmyoci-byte/LeekWriter/releases/latest) 下载安装版 `LeekWriter_1.12.2_x64-setup.exe` 或便携免安装版 `LeekWriter_1.12.2_x64-portable.exe`（安装包未进行代码签名，首次运行如遇 SmartScreen 提示请选择「仍要运行」）。
 
 [深色书房预览](docs/assets/readme/shelf-zh-dark.png)
 

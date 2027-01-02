@@ -348,9 +348,10 @@ pub(crate) fn upsert_recent(
             updated_at: now_iso(),
             project_id: Some(project_id),
             preview_capability_id: None,
+            author_stopped: false,
         },
     );
-    inner.recent_projects.truncate(40);
+    // The shelf is also the MCP resume index. Never drop a book when another is added.
     AppState::persist_recent(inner).is_ok()
 }
 
@@ -406,6 +407,9 @@ pub fn handle(
             let target = args.first().and_then(|v| v.as_str()).unwrap_or("");
             let mut inner = state.inner.lock().map_err(|e| e.to_string())?;
             let target_path = PathBuf::from(target);
+            if inner.writing_locks.iter().any(|lock| same_project_path(&lock.root_path, target)) {
+                return Err("PROJECT_LOCKED_BY_AGENT".into());
+            }
             inner
                 .recent_projects
                 .retain(|item| !same_project_path(&target_path, &item.path));
@@ -530,9 +534,9 @@ pub fn handle(
             };
             let path = root_dir.to_string_lossy();
             if inner
-                .writing_lock
-                .as_ref()
-                .is_some_and(|lock| same_project_path(&lock.root_path, &path))
+                .writing_locks
+                .iter()
+                .any(|lock| same_project_path(&lock.root_path, &path))
             {
                 return Ok(failure("PROJECT_LOCKED_BY_AGENT"));
             }
@@ -579,6 +583,14 @@ pub fn handle(
                 Err(_) => return Ok(failure("PROJECT_OPEN_IO_FAILED")),
             };
             let lease_id = Uuid::new_v4().to_string();
+            if inner.writing_locks.iter().any(|l| l.project_id == project_id) {
+                return Ok(failure("PROJECT_LOCKED_BY_AGENT"));
+            }
+            // Only a human reopening the book clears an explicit stop.
+            inner.stopped_books.remove(&project_id);
+            for r in &mut inner.recent_projects {
+                if r.project_id.as_ref() == Some(&project_id) { r.author_stopped = false; }
+            }
             let project_data = build_project_data(&project_id, &lease_id, &root_dir, &conn);
             let display_name = project_data
                 .get("name")
@@ -678,9 +690,9 @@ pub fn handle(
             }
             let root = open.root_path.clone();
             if inner
-                .writing_lock
-                .as_ref()
-                .is_some_and(|lock| same_project_path(&lock.root_path, &root.to_string_lossy()))
+                .writing_locks
+                .iter()
+                .any(|lock| same_project_path(&lock.root_path, &root.to_string_lossy()))
             {
                 return Ok(json!({
                     "success": false,
